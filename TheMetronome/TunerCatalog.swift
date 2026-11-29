@@ -131,7 +131,7 @@ extension TunerProfile {
     var instrumentName: String { presetInstrument ?? title }
     var instrumentID: String { family == "Custom tuning" ? id : instrumentName }
     var isHuqin: Bool { ["Erhu", "Gaohu", "Zhonghu"].contains(instrumentID) }
-    var prefersFlatStringNotes: Bool { ["Morin khuur", "Koto", "Shamisen"].contains(instrumentID) }
+    var prefersFlatStringNotes: Bool { ["Morin khuur", "Koto", "Shamisen", "Guqin"].contains(instrumentID) }
 
     func playingPrompt(hasStrings: Bool) -> String {
         if hasStrings {

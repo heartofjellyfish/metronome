@@ -37,7 +37,9 @@ struct TunerGuzhengFace<Console: View>: View {
                              previewingNote: soundingString != nil) {
             if drawing.relief { console().position(x: 180, y: TunerConsoleMetrics.controlsY) }
             if let index = drawing.active, strings.indices.contains(index) {
-                Text(String(format: tunerText("String %d"), index + 1))
+                let number = String(format: tunerText("String %d"), index + 1)
+                let otherGroup = showsAll ? nil : groups.first { $0.wires.contains(index) && $0.id != groups[groupIndex].id }
+                Text(otherGroup.map { number + " · " + $0.kind.guzhengPositionTitle } ?? number)
                     .font(InstrumentType.value(14)).monospacedDigit()
                     .foregroundStyle(soundingString == index ? p.tunerReferenceInk
                                      : drawing.completed.contains(index) ? drawing.confirmationColor : p.ink)

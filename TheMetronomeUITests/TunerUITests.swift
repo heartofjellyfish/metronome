@@ -757,6 +757,45 @@ final class TunerUITests: XCTestCase {
         XCTAssertEqual(seventh.label, "7, C5")
     }
 
+    func testGuqinRetunesOnlyTheNamedStringsInBothSkins() {
+        let app = XCUIApplication()
+        for skin in ["flat", "sculpted"] {
+            app.launchArguments = ["--mode-tuner", skin == "flat" ? "--light" : "--dark",
+                                   "--tuner-instrument=Guqin", "--tuner-test-cents=0", "--tuner-test-silent",
+                                   "-appearance.controlSkin", skin, "-AppleLanguages", "(en)"]
+            app.launch()
+            let picker = app.buttons["tuner-instruments"]
+            let tuning = app.buttons["tuner-tuning"]
+            XCTAssertTrue(tuning.waitForExistence(timeout: 5))
+            if skin == "sculpted" { XCTAssertEqual(picker.frame.midY, tuning.frame.midY, accuracy: 1) }
+            let strings = (0..<7).map { app.buttons["tuner-string-" + String($0)] }
+            for wire in strings {
+                wire.tap()
+                XCTAssertTrue(waitForValue(wire, "In tune", timeout: 3))
+            }
+            proof(app, "Guqin " + skin + " seven open strings confirmed")
+            tuning.tap()
+            let ruibin = app.buttons["tuning-Guqin · Ruibin diao"]
+            XCTAssertTrue(ruibin.label.contains("String 5 · A → B♭"), ruibin.label)
+            ruibin.tap()
+            XCTAssertEqual(strings[4].label, "5, B♭2")
+            for index in strings.indices {
+                XCTAssertEqual(strings[index].value as? String == "In tune", index != 4)
+            }
+            tuning.tap()
+            let qiliang = app.buttons["tuning-Guqin · Qiliang diao"]
+            XCTAssertTrue(qiliang.label.contains("String 2 · D → E♭"), qiliang.label)
+            qiliang.tap()
+            XCTAssertEqual(strings[1].label, "2, E♭2")
+            XCTAssertEqual(strings[0].value as? String, "In tune")
+            XCTAssertNotEqual(strings[1].value as? String, "In tune")
+            strings[1].tap()
+            XCTAssertTrue(waitForValue(strings[1], "In tune", timeout: 3))
+            proof(app, "Guqin " + skin + " retuned")
+            app.terminate()
+        }
+    }
+
     func testGuzhengSwitchPreservesOnlyUnchangedStrings() {
         let app = XCUIApplication()
         app.launchArguments = ["--light", "--mode-tuner", "--tuner-instrument=Guzheng",

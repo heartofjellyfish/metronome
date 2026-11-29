@@ -39,6 +39,10 @@ enum TunerZither: TunerWireDiagram, Equatable {
         var points: [CGPoint] { [start] + (bridge.map { [$0] } ?? []) + [end] }
     }
 
+    // Yue-shan is the end of the vibrating length. The knot sits on its headward side.
+    private static let qinBridgeCrownX: CGFloat = 502
+    private static let qinKnotX: CGFloat = 518
+
     private var wires: [Wire] {
         switch self {
         case .koto(let notes):
@@ -60,7 +64,7 @@ enum TunerZither: TunerWireDiagram, Equatable {
             return (0..<7).map { index in
                 let row = CGFloat(index)
                 return Wire(start: CGPoint(x: 19, y: 55.5 + row * 5.8),
-                            end: CGPoint(x: 502, y: 43.5 + row * 10.2))
+                            end: CGPoint(x: Self.qinKnotX, y: 43.5 + row * 10.2))
             }
         }
     }
@@ -69,9 +73,7 @@ enum TunerZither: TunerWireDiagram, Equatable {
         1.0/8, 1.0/6, 1.0/5, 1.0/4, 1.0/3, 2.0/5, 1.0/2, 3.0/5, 2.0/3, 3.0/4, 4.0/5, 5.0/6, 7.0/8
     ]
 
-    private var outline: String {
-        switch self {
-        case .guqin: """
+    private static let qinBody = Path(tunerCommands: """
             M 8 61 C 14 40 26 35 46 34 Q 79 34 105 33
             C 122 33 133 40 151 38 Q 168 36 180 35
             C 193 34 204 40 229 30 L 383 20
@@ -81,17 +83,31 @@ enum TunerZither: TunerWireDiagram, Equatable {
             L 228 115 C 204 105 192 111 177 110 Q 159 109 149 106
             C 130 102 120 111 108 111 Q 70 111 43 110
             C 27 110 11 95 8 84 Q 7 72 8 61 Z
-            M 19 52 C 25 42 34 37 48 35 M 19 94 C 25 103 34 108 48 110
-            M 16 52 L 21 52 L 21 94 L 16 94 Z
+        """)
+    private static let qinTail = Path(tunerCommands: "M 16 52 L 21 52 L 21 94 L 16 94 Z")
+    private static let qinBridge = Path(tunerCommands: """
             M 495 32 C 504 30 509 35 511 44 C 515 63 515 88 511 105
             Q 509 113 495 113 Z
-            """
-        case .koto: """
+        """)
+    private static let kotoOutline = Path(tunerCommands: """
             M 14 16 C 156 12 366 5 523 4 Q 531 4 533 13
             Q 539 49 533 86 Q 531 95 523 95
             C 366 94 156 88 14 83 Q 8 83 6 76 Q 1 49.5 6 23 Q 8 16 14 16 Z
             M 505 4 L 505 95
-            """
+        """)
+
+    static func guqinPickerIcon(_ palette: InstrumentPalette, selected: Bool) -> some View {
+        Canvas { context, size in
+            let ink = selected ? palette.tunerDrawingSurface : palette.ink
+            let frame = Self.guqin.frame(in: CGRect(origin: .zero, size: size).insetBy(dx: 0.6, dy: 0))
+            let t = Self.guqin.layout(in: frame)
+            context.stroke(qinBody.applying(t), with: .color(ink), lineWidth: 0.9)
+            let details = Path(tunerCommands: "M 495 37 L 495 107 M 20 70 L 495 65 M 20 87 L 495 95")
+            context.stroke(details.applying(t), with: .color(ink), lineWidth: 0.49)
+            for fraction in [0.25, 0.4, 0.5, 0.6, 0.75] {
+                let center = CGPoint(x: 19 + 483 * fraction, y: 48 - 12 * fraction).applying(t)
+                context.fill(Path(ellipseIn: CGRect(x: center.x - 0.42, y: center.y - 0.42, width: 0.84, height: 0.84)), with: .color(ink))
+            }
         }
     }
 
@@ -110,18 +126,32 @@ enum TunerZither: TunerWireDiagram, Equatable {
         let ink = drawing.outline
         let transform = layout(in: frame)
         let outlineStyle = StrokeStyle(lineWidth: 1.35, lineCap: .round, lineJoin: .round)
-        context.stroke(Path(tunerCommands: outline).applying(transform), with: .color(ink), style: outlineStyle)
         let wires = wires
         switch self {
         case .guqin:
+            let body = Self.qinBody.applying(transform)
+            let bridge = Self.qinBridge.applying(transform)
+            let tail = Self.qinTail.applying(transform)
+            if drawing.relief {
+                let finish = TunerArtworkRelief(palette: drawing.palette, darkWood: drawing.palette.dark, outlinesFittings: false)
+                finish.raisedBody(body, in: context, tint: drawing.completedBodyTint)
+                finish.raisedNut(bridge, in: context)
+                finish.raised(tail, in: context, height: 0.40)
+            } else {
+                context.stroke(body, with: .color(ink), style: outlineStyle)
+                context.stroke(bridge, with: .color(ink), lineWidth: 0.9)
+                context.stroke(tail, with: .color(ink), lineWidth: 0.8)
+            }
             let first = wires[0]
             for fraction in Self.guqinHui {
-                let x = first.start.x + (first.end.x - first.start.x) * fraction
-                let y = first.start.y + (first.end.y - first.start.y) * fraction - 8
+                let x = first.start.x + (Self.qinBridgeCrownX - first.start.x) * fraction
+                let t = (x - first.start.x) / (first.end.x - first.start.x)
+                let y = first.start.y + (first.end.y - first.start.y) * t - 8
                 let marker = CGRect(x: x - 1.75, y: y - 1.75, width: 3.5, height: 3.5)
-                context.stroke(Path(ellipseIn: marker).applying(transform), with: .color(ink), lineWidth: 0.75)
+                context.fill(Path(ellipseIn: marker).applying(transform), with: .color(ink.opacity(0.72)))
             }
-        case .koto: break
+        case .koto:
+            context.stroke(Self.kotoOutline.applying(transform), with: .color(ink), style: outlineStyle)
         }
 
         let drawOrder = drawing.paintOrder(wires.indices)
@@ -131,9 +161,10 @@ enum TunerZither: TunerWireDiagram, Equatable {
                 path.move(to: points[0])
                 for point in points.dropFirst() { path.addLine(to: point) }
             }
-            let color = drawing.color(for: index)
+            let color = isKoto ? drawing.color(for: index) : drawing.stringColor(for: index)
+            let gauge: CGFloat = isKoto ? 0.76 : 1.12 - CGFloat(index) * 0.10
             context.stroke(path, with: .color(color),
-                           style: StrokeStyle(lineWidth: drawing.lineWidth(for: index, normal: 0.76, focused: 1.65),
+                           style: StrokeStyle(lineWidth: drawing.lineWidth(for: index, normal: gauge, focused: 1.65),
                                               lineCap: .round, lineJoin: .round))
             if isKoto {
                 for anchor in [points[0], points[points.count - 1]] {

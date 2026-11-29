@@ -161,6 +161,7 @@ enum TunerPresets {
         ],
         "Guqin": [
             ("Ruibin diao", [36,38,41,43,46,48,50]), ("Manjiao diao", [36,38,40,43,45,48,50]),
+            ("Qiliang diao", [36,39,41,43,46,48,50]), ("Guxian diao", [36,39,41,43,46,48,51]),
         ],
         "Koto": [
             ("Hirajōshi, low first string", [50,55,57,58,62,63,67,69,70,74,75,79,81]),

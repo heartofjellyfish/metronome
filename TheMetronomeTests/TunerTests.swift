@@ -1479,6 +1479,7 @@ final class TunerTests: XCTestCase {
             let row = CGFloat(index)
             XCTAssertEqual(diagram.string(at: CGPoint(x: 19, y: 55.5 + 5.8 * row), in: frame), index)
             XCTAssertEqual(diagram.string(at: CGPoint(x: 260.5, y: 49.5 + 8 * row), in: frame), index)
+            XCTAssertEqual(diagram.string(at: CGPoint(x: 518, y: 43.5 + 10.2 * row), in: frame), index)
         }
     }
 
