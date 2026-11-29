@@ -9,6 +9,11 @@ struct TunerPresetSection: Identifiable {
 extension TunerProfile {
     var tuningSections: [TunerPresetSection] {
         let options = tunings
+        if instrumentID == "Pipa" {
+            let transpositions = ["Whole step down", "Half step down", "Half step up"]
+            return [.init(title: nil, options: options.filter { !transpositions.contains($0.tuningName) }),
+                    .init(title: "Other tunings", options: options.filter { transpositions.contains($0.tuningName) })]
+        }
         guard instrumentName == "Guitar" else { return [.init(title: nil, options: options)] }
         let common = ["Standard", "Drop D", "Half step down", "Whole step down", "Open D", "Open G", "DADGAD"]
         let groups: [(String, [TunerProfile])] = [
@@ -141,6 +146,7 @@ enum TunerPresets {
             ("Half step up", [63,70]),
         ],
         "Pipa": [
+            ("Chi diao", [43,50,52,57]), ("Bawang xiejia", [45,47,52,57]),
             ("Whole step down", [43,48,50,55]), ("Half step down", [44,49,51,56]),
             ("Half step up", [46,51,53,58]),
         ],

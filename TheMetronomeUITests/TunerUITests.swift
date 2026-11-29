@@ -435,6 +435,25 @@ final class TunerUITests: XCTestCase {
         proof(app, "Pipa note labels at the pegs and retained marks")
     }
 
+    func testPipaTraditionalTuningsAtTheirPegs() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--mode-tuner", "--tuner-instrument=Pipa", "--tuner-test-silent", "-AppleLanguages", "(en)"]
+        app.launch()
+        let tuning = app.buttons["tuner-tuning"]
+        XCTAssertTrue(tuning.waitForExistence(timeout: 5))
+        for (id, notes) in [("Pipa · Chi diao", ["G2", "D3", "E3", "A3"]),
+                            ("Pipa · Bawang xiejia", ["A2", "B2", "E3", "A3"]),
+                            ("Pipa", ["A2", "D3", "E3", "A3"])] {
+            tuning.tap()
+            let row = app.buttons["tuning-" + id]
+            XCTAssertTrue(row.waitForExistence(timeout: 3))
+            row.tap()
+            for (index, note) in notes.enumerated() {
+                XCTAssertEqual(app.buttons["tuner-string-\(index)"].label, "\(4 - index), " + note)
+            }
+        }
+    }
+
     func testChineseHeadstocksAndMorinKhuurAlternateTuning() {
         let app = XCUIApplication()
         let cases = [

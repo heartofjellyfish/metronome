@@ -792,10 +792,6 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
         M -81 0 C -81 -7 -79 -10.8 -73 -11.2
         C -63 -12 -45 -9.4 -31 -7.4 Q -23 -6 -18 -5.1 Q -11 -4.5 0 -4.5
         """)
-    private static let pipaGripFacet = Path(tunerCommands: """
-        M -74 6.8 Q -65 6.2 -56 2 Q -49 -1.5 -44 -4
-        """)
-
     private func pipaPegPlacement(_ peg: StringPosition) -> CGAffineTransform {
         CGAffineTransform(a: peg.left ? 1 : -1, b: 0, c: 0, d: 1,
                           tx: Self.pipaWallX(at: peg.post.y, left: peg.left), ty: peg.post.y)
@@ -845,9 +841,6 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
             let highlighted = drawing.highlights(index)
             drawFitting(shape, in: outside, ink: color, surface: surface, finish: finish,
                         highlighted: highlighted, height: 0.74, width: Self.outlineStroke.lineWidth)
-            outside.stroke(Self.pipaGripFacet.applying(placement),
-                           with: .color((highlighted ? color : finish?.edge ?? color).opacity(0.48)),
-                           style: StrokeStyle(lineWidth: 0.65, lineCap: .round))
             if cavity.contains(peg.post) {
                 drawFitting(shape, in: inside, ink: color, surface: surface, finish: finish,
                             highlighted: highlighted, height: 0.38, width: 0.85)
@@ -1635,6 +1628,10 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
             let ink = selected ? Color(hex: 0xF5F0E2) : palette.ink
             let stroke = StrokeStyle(lineWidth: 6.2, lineCap: .round, lineJoin: .round)
             if self == .pipa {
+                // Fit the shorter crop to the same optical height as the other picker icons.
+                context.translateBy(x: 180, y: 165)
+                context.scaleBy(x: 1.26, y: 1.26)
+                context.translateBy(x: -180, y: -(13 + Self.pipaNeckEnd) / 2)
                 let neck = contour(Self.pipaNeck)
                 drawPipaProfile(crown: contour(Self.pipaCrown), neck: neck, in: context, ink: ink, stroke: stroke)
                 var outside = context
@@ -1642,6 +1639,11 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
                 for peg in pipaPegs {
                     outside.stroke(pipaPegShape(pipaPegPlacement(peg)), with: .color(ink), style: stroke)
                 }
+                let nutEdge = Path { path in
+                    path.move(to: CGPoint(x: Self.pipaNut.minX, y: Self.pipaNutBearingY))
+                    path.addLine(to: CGPoint(x: Self.pipaNut.maxX, y: Self.pipaNutBearingY))
+                }
+                context.stroke(nutEdge, with: .color(ink), lineWidth: 4)
                 return
             }
             let shape = contour(outline)
