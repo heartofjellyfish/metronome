@@ -68,3 +68,5 @@ iPhone 17e 模拟器，iOS 27.2，应用基线 1580dc1。复看了古筝四个�
 ### 琵琶琴头的实物依据
 
 以敦煌 541 的同琴正、侧面照片核对轴箱、山口和第一相，再用敦煌浅色轴款的正面照片复核轮廓。四柄使用相同的握持部轮廓，按左右槽壁镜像安装，沿高度交错。轴把圆肩收至短杆，槽中露出同轴的绕弦段，轴尖收在对侧壁内。山口的承弦唇和下方立面分开绘制，第一相在其下方单独起面。照片用于判断投影比例与遮挡，浮雕深度按手机阅读尺度处理。保留此前确认的素面如意头。[敦煌 541 多角度实拍](https://www.soundofasia.com/products/dunhuang-collection-pipa-burmese-rosewood-with-camel-bone) · [敦煌浅色轴款正面实拍](https://www.easonmusicstore.com/products/professional-rosewood-pipa-by-shanghai-dunhuang-yun-with-faux-bone-neck-and-pegs)
+
+541 正面照片沿中间两弦读得，山口下唇至第一相顶棱的投影间距约为山口宽的 0.84 倍。侧照用于判断深度：空弦在山口折向琴身，从第一相上方经过，第一相朝琴身的一侧收出顶棱。图中的比例只描述这一张照片的正面投影，不是毫米弦高或通用制琴尺寸。[同琴正面](https://cdn.shopify.com/s/files/1/0589/7859/9010/files/20241226_143731.jpg?v=1735254412) · [同琴侧面](https://cdn.shopify.com/s/files/1/0589/7859/9010/files/20241226_143735.jpg?v=1735254412)
