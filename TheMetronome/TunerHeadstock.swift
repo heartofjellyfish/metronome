@@ -687,7 +687,7 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
     }
 
     private func reliefFinish(for drawing: TunerStringDrawing) -> TunerArtworkRelief? {
-        drawing.relief ? TunerArtworkRelief(palette: drawing.palette) : nil
+        drawing.relief ? TunerArtworkRelief(palette: drawing.palette, darkWood: self == .pipa && drawing.palette.dark) : nil
     }
 
     private func drawReliefBody(_ body: Path, nutShape: Path, in context: GraphicsContext,
