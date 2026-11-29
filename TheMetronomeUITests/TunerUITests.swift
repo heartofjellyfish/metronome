@@ -757,6 +757,43 @@ final class TunerUITests: XCTestCase {
         XCTAssertEqual(seventh.label, "7, C5")
     }
 
+    func testGuqinAndGuzhengEveryOpenStringAndPreset() {
+        let app = XCUIApplication()
+        for (instrument, count) in [("Guqin", 7), ("Guzheng", 21)] {
+            app.launchArguments = ["--mode-tuner", "--tuner-instrument=" + instrument, "--tuner-test-cents=0",
+                                   "--tuner-test-silent", "-AppleLanguages", "(en)"]
+            app.launch()
+            if instrument == "Guzheng" {
+                for (offset, group) in ["high", "middle", "low"].enumerated() {
+                    app.buttons["tuner-strings-group-" + group].tap()
+                    for index in (offset * 7)..<(offset * 7 + 7) {
+                        app.buttons["tuner-string-" + String(index)].tap()
+                    }
+                }
+                app.buttons["tuner-strings-layout-all"].tap()
+            }
+            for index in 0..<count {
+                let button = app.buttons["tuner-string-" + String(index)]
+                button.tap()
+                XCTAssertEqual(button.value as? String, "In tune")
+            }
+            let menu = app.buttons["tuner-tuning"]
+            menu.tap()
+            let presets = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "tuning-" + instrument))
+                .allElementsBoundByIndex.map(\.identifier)
+            XCTAssertEqual(presets.count, 5)
+            for id in presets {
+                app.buttons[id].tap()
+                XCTAssertTrue(app.buttons["tuner-string-0"].isHittable)
+                menu.tap()
+                XCTAssertTrue(app.buttons[id].isSelected)
+            }
+            app.buttons["tuner-close-options"].tap()
+            if instrument == "Guzheng" { app.buttons["tuner-strings-group-low"].tap() }
+            app.terminate()
+        }
+    }
+
     func testGuqinRetunesOnlyTheNamedStringsInBothSkins() {
         let app = XCUIApplication()
         for skin in ["flat", "sculpted"] {

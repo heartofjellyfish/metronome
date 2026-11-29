@@ -29,23 +29,22 @@ struct TunerGuzhengFace<Console: View>: View {
     private static var detailHeight: CGFloat { nearRimY + 5 }
     private static var bodyLeft: CGFloat { 66 }
 
+    private var activeStringName: String? {
+        guard let index = drawing.active, strings.indices.contains(index) else { return nil }
+        let number = String(format: tunerText("String %d"), index + 1)
+        if !showsAll, let other = groups.first(where: { $0.wires.contains(index) && $0.id != groups[groupIndex].id }) {
+            return number + " · " + other.kind.guzhengPositionTitle
+        }
+        return number
+    }
+
     var body: some View {
         let offset: CGFloat = drawing.relief ? 64 : 0
         InstrumentNeedleFace(p: p, note: note, reading: reading, status: status,
-                             readoutScale: drawing.relief ? TunerConsoleMetrics.readoutScale : 0.88, readoutY: drawing.relief ? TunerConsoleMetrics.readoutY : 210,
+                             stringName: activeStringName, readoutScale: drawing.relief ? TunerConsoleMetrics.readoutScale : 0.88, readoutY: drawing.relief ? TunerConsoleMetrics.readoutY : 210,
                              showsTuningConsole: drawing.relief, faceHeight: drawing.relief ? TunerConsoleMetrics.faceHeight : 637,
                              previewingNote: soundingString != nil) {
             if drawing.relief { console().position(x: 180, y: TunerConsoleMetrics.controlsY) }
-            if let index = drawing.active, strings.indices.contains(index) {
-                let number = String(format: tunerText("String %d"), index + 1)
-                let otherGroup = showsAll ? nil : groups.first { $0.wires.contains(index) && $0.id != groups[groupIndex].id }
-                Text(otherGroup.map { number + " · " + $0.kind.guzhengPositionTitle } ?? number)
-                    .font(InstrumentType.value(14)).monospacedDigit()
-                    .foregroundStyle(soundingString == index ? p.tunerReferenceInk
-                                     : drawing.completed.contains(index) ? drawing.confirmationColor : p.ink)
-                    .accessibilityIdentifier("tuner-current-string")
-                    .position(x: 180, y: 263 + offset)
-            }
             if showsAll {
                 overviewArtwork.position(x: 180, y: 356 + offset)
                 overviewTargets.position(x: 180, y: 502 + offset)
@@ -209,9 +208,8 @@ struct TunerGuzhengFace<Console: View>: View {
         return Button { select(index, .tap) } label: {
             if overview {
                 VStack(spacing: 1) {
-                    HStack(spacing: 3) {
-                        number
-                        if tuned { stringIndicator("checkmark", ink: drawing.confirmationColor) }
+                    number.overlay(alignment: .trailing) {
+                        if tuned { stringIndicator("checkmark", ink: drawing.confirmationColor).offset(x: 10) }
                     }
                     note
                 }
