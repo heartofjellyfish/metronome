@@ -667,6 +667,72 @@ final class TunerUITests: XCTestCase {
         XCTAssertEqual(seventh.label, "7, C5")
     }
 
+    func testGuzhengSwitchPreservesOnlyUnchangedStrings() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--light", "--mode-tuner", "--tuner-instrument=Guzheng",
+                               "--tuner-test-cents=0", "--tuner-test-silent", "-AppleLanguages", "(en)"]
+        app.launch()
+        app.buttons["tuner-strings-layout-all"].tap()
+        let unchanged = app.buttons["tuner-string-1"]
+        let shifted = app.buttons["tuner-string-3"]
+        for string in [unchanged, shifted] {
+            string.tap()
+            XCTAssertTrue(waitForValue(string, "In tune", timeout: 3))
+        }
+        app.buttons["tuner-tuning"].tap()
+        let g = app.buttons["tuning-Guzheng · G major pentatonic"]
+        XCTAssertTrue(g.label.contains("Strings 4, 9, 14, 19 · F♯ → G"), g.label)
+        proof(app, "Guzheng retuning from D")
+        g.tap()
+        XCTAssertEqual(unchanged.value as? String, "In tune")
+        XCTAssertNotEqual(shifted.value as? String, "In tune")
+        app.buttons["tuner-tuning"].tap()
+        let d = app.buttons["tuning-Guzheng"]
+        XCTAssertTrue(d.label.contains("Strings 4, 9, 14, 19 · G → F♯"), d.label)
+        d.tap()
+        XCTAssertEqual(unchanged.value as? String, "In tune")
+        XCTAssertNotEqual(shifted.value as? String, "In tune")
+        proof(app, "Guzheng marks after round trip")
+    }
+
+    func testGuzhengEditingCurrentCustomTuningComparesPreviousTargets() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--light", "--mode-tuner", "--tuner-instrument=Guzheng",
+                               "--tuner-test-cents=0", "--tuner-test-silent", "-AppleLanguages", "(en)"]
+        app.launch()
+        app.buttons["tuner-strings-layout-all"].tap()
+        let unchanged = app.buttons["tuner-string-15"]
+        let last = app.buttons["tuner-string-20"]
+        let picker = app.buttons["tuner-tuning"]
+        picker.tap()
+        app.buttons["tuner-edit-custom"].tap()
+        let notes = app.textFields["tuner-custom-notes"]
+        let custom = "D6 B5 A5 F#5 E5 D5 B4 A4 F#4 E4 D4 B3 A3 F#3 E3 D3 B2 A2 F#2 E2 "
+        func save(_ finalNote: String) {
+            notes.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
+            notes.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+            notes.typeText(custom + finalNote)
+            XCTAssertEqual(notes.value as? String, custom + finalNote)
+            let save = app.buttons["Save"]
+            XCTAssertTrue(save.isEnabled && save.isHittable)
+            save.tap()
+            XCTAssertTrue(picker.waitForExistence(timeout: 3))
+            XCTAssertFalse(notes.exists)
+            XCTAssertEqual(picker.label, "Custom tuning")
+        }
+        save("C2")
+        for string in [unchanged, last] {
+            string.tap()
+            XCTAssertTrue(waitForValue(string, "In tune", timeout: 3))
+        }
+        picker.tap()
+        save("D2")
+        XCTAssertEqual(last.label, "21, D2")
+        XCTAssertEqual(unchanged.value as? String, "In tune")
+        XCTAssertNotEqual(last.value as? String, "In tune")
+    }
+
     func testKotoUnisonStringsAreIndependentTargets() {
         let app = XCUIApplication()
         app.launchArguments = ["--light", "--mode-tuner", "--tuner-instrument=Koto", "--tuner-test-cents=0",

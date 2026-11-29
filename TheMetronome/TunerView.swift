@@ -773,7 +773,19 @@ struct TunerView: View {
         return .height(256 + rows * rowHeight + groupSelectorHeight + customEditorButtonHeight)
     }
 
-    private func applySelection(_ choice: TunerProfile, custom: Bool) {
+    private func applySelection(_ choice: TunerProfile, custom: Bool, editedNotes: [Int]? = nil) {
+        let oldNotes = strings
+        let newNotes = editedNotes ?? (custom ? savedTunings[choice.instrumentID] ?? choice.strings : choice.strings)
+        if showsGuzheng, choice.instrumentID == instrumentID, newNotes.count == oldNotes.count {
+            completed = completed.filter { oldNotes.indices.contains($0) && oldNotes[$0] == newNotes[$0] }
+        } else {
+            completed.removeAll()
+        }
+        if let editedNotes {
+            var saved = savedTunings
+            saved[choice.instrumentID] = editedNotes
+            savedTuningData = (try? JSONEncoder().encode(saved)) ?? savedTuningData
+        }
         if choice.instrumentName != profile.instrumentName {
             checkGroupIndex = 0
             stringGroupIndex = 0
@@ -783,11 +795,10 @@ struct TunerView: View {
         useCustom = custom
         held = nil
         selectedString = nil
-        completed.removeAll()
     }
 
-    private func choose(_ choice: TunerProfile, custom: Bool, dismiss: Bool = true) {
-        applySelection(choice, custom: custom)
+    private func choose(_ choice: TunerProfile, custom: Bool, dismiss: Bool = true, editedNotes: [Int]? = nil) {
+        applySelection(choice, custom: custom, editedNotes: editedNotes)
         rememberSetup()
         if dismiss { sheet = nil }
     }
@@ -953,6 +964,9 @@ struct TunerView: View {
     }
 
     private func presetNotes(_ option: TunerProfile) -> String {
+        if showsGuzheng, option.strings.count == strings.count {
+            return guzhengChanges(to: option.strings)
+        }
         guard option.instrumentName == "Bağlama" else {
             return option.strings.map { TunerPitch.label($0, flats: option.prefersFlatStringNotes) }.joined(separator: "  ")
         }
@@ -961,6 +975,24 @@ struct TunerView: View {
         return layout.wireRanges.map { range in
             Set(wires[range]).sorted().map(TunerPitch.label).joined(separator: "/")
         }.joined(separator: "  ")
+    }
+
+    private func guzhengChanges(to target: [Int]) -> String {
+        let current = strings
+        let changes = current.indices.filter { current[$0] != target[$0] }
+        if changes.isEmpty { return String(format: tunerText("%d strings"), current.count) }
+        let groups = Dictionary(grouping: changes) { index in
+            let from = current[index], to = target[index]
+            // Register changes need explicit octaves, even if both notes have the same name.
+            if abs(to - from) >= 6 {
+                return TunerPitch.label(from) + " → " + TunerPitch.label(to)
+            }
+            return TunerPitch.name(from) + " → " + TunerPitch.name(to)
+        }
+        return groups.sorted { $0.value[0] < $1.value[0] }.map { pitches, indices in
+            let numbers = indices.map { String($0 + 1) }.joined(separator: ", ")
+            return String(format: tunerText("Strings %@"), numbers) + " · " + pitches
+        }.joined(separator: "\n")
     }
 
     private var customTuningEditor: some View {
@@ -972,12 +1004,12 @@ struct TunerView: View {
                 .textInputAutocapitalization(.characters).autocorrectionDisabled()
                 .padding(12).insetPanel(p, radius: 9)
                 .accessibilityIdentifier("tuner-custom-notes")
+            if showsGuzheng, let notes = parsedDraft, notes.count == strings.count, notes != strings {
+                Text(guzhengChanges(to: notes)).font(.caption).monospacedDigit()
+            }
             Button {
                 guard let notes = parsedDraft else { return }
-                var saved = savedTunings
-                saved[instrumentID] = notes
-                if let data = try? JSONEncoder().encode(saved) { savedTuningData = data }
-                choose(profile, custom: true, dismiss: !model.playing)
+                choose(profile, custom: true, dismiss: !model.playing, editedNotes: notes)
             } label: {
                 Text(L10n.text("Save")).frame(maxWidth: .infinity).frame(height: 44)
             }
@@ -1001,7 +1033,7 @@ struct TunerView: View {
         audio.clearReading(preservingEnvelope: true, waitsForStringAttack: waitsForStringAttack)
         audio.tracksPlucks = ["Guitar & bass", "Plucked strings"].contains(profile.family)
             || profile.family == TunerProfile.middleEasternFamily
-            || ["Sitar", "Yangqin", "Guzheng", "Guqin", "Koto", "Shamisen"].contains(profile.instrumentName)
+            || ["Sitar", "Pipa", "Yangqin", "Guzheng", "Guqin", "Koto", "Shamisen"].contains(profile.instrumentName)
         #if DEBUG
         if refreshPreview, audio.status == .listening { _ = audio.previewReading() }
         #endif
