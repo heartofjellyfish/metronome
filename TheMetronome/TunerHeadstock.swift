@@ -774,9 +774,16 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
     private static let pipaXiangFront = Path(tunerCommands: """
         M 158.5 \(pipaXiangRidgeY) L 201.5 \(pipaXiangRidgeY) L 201 244 L 159 244 Z
         """)
-    private static let pipaXiangRidge = Path(tunerCommands: """
-        M 158.5 \(pipaXiangRidgeY) L 201.5 \(pipaXiangRidgeY)
-        """)
+    // The 541 has pale strips of finite width on the front edges of the nut
+    // and each xiang. They stay visible in diffuse light and run behind the strings.
+    private static let pipaEdgeStrips = Path { path in
+        path.addPath(Path(tunerCommands: """
+            M 157.4 193 Q 180 194.5 202.6 193 Q 202.6 195 201 195.5
+            Q 180 197 159 195.5 Q 157.4 195 157.4 193 Z
+            """))
+        let crest = CGRect(x: 158.5, y: pipaXiangRidgeY - 0.4, width: 43, height: 2)
+        path.addRoundedRect(in: crest, cornerSize: CGSize(width: 0.4, height: 0.4))
+    }
     private static let pipaXiangOutline = pipaFirstXiang.union(pipaXiangFront)
     private static let pipaHalfShaft: CGFloat = 4.5
     // One continuous turned peg, viewed through two openings around the solid cheek.
@@ -859,7 +866,6 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
                          startPoint: CGPoint(x: bounds.midX, y: bounds.minY),
                          endPoint: CGPoint(x: bounds.midX, y: bounds.maxY)))
             context.fill(Self.pipaXiangFront, with: .color(Color(hex: drawing.palette.dark ? 0x302E2B : 0xB7AD9F)))
-            context.stroke(Self.pipaXiangRidge, with: .color(finish.ridge), lineWidth: 0.72)
             finish.raisedNut(Self.pipaNutLip, in: context)
         } else {
             context.stroke(cavity, with: .color(ink), lineWidth: 0.9)
@@ -868,7 +874,19 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
                 context.stroke(part, with: .color(ink), lineWidth: 0.85)
             }
             context.stroke(Self.pipaXiangOutline, with: .color(ink.opacity(0.55)), lineWidth: 0.8)
-            context.stroke(Self.pipaXiangRidge, with: .color(ink), lineWidth: 1.0)
+        }
+        let strips = Self.pipaEdgeStrips
+        context.stroke(strips, with: .color(.black.opacity(drawing.palette.dark ? 0.20 : 0.44)), lineWidth: 0.7)
+        context.fill(strips, with: .color(Color(hex: drawing.palette.dark ? 0xCCC6BA : 0xFFF9EE)))
+        var overStrips = context
+        overStrips.clip(to: strips)
+        for (index, peg) in pegs.enumerated() {
+            let x = peg.nutX + 0.45
+            let wireShadow = Path { path in
+                path.move(to: CGPoint(x: x, y: nut.minY))
+                path.addLine(to: CGPoint(x: x, y: Self.pipaXiangRidgeY + 2))
+            }
+            overStrips.stroke(wireShadow, with: .color(.black.opacity(0.34)), lineWidth: widths[index] + 0.35)
         }
         if finish == nil || drawing.allTuned {
             drawPipaProfile(crown: crown, neck: neck, in: context, ink: ink, stroke: Self.outlineStroke)
