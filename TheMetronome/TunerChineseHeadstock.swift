@@ -106,13 +106,12 @@ enum TunerChineseHeadstock: String, TunerHeadstockDrawing {
         switch self {
         case .morinKhuur:
             Path(tunerCommands: """
-                M 165 304 L 165 213 C 165 190 158 171 158 149
-                L 158 114 Q 155 106 154 95 C 153 83 150 75 151 62
-                Q 150 51 157 41 Q 151 28 154 14 Q 156 9 160 15 L 171 31
-                Q 180 27 189 31 L 200 15 Q 204 9 206 14 Q 209 29 202 41
-                Q 210 49 209 61 C 210 73 205 84 205 95
-                Q 205 107 202 114 L 202 149 C 202 171 195 190 195 213
-                L 195 304 Z
+                M 165 304 L 165 217 Q 165 183 162 162 L 164 100
+                Q 162 89 160 76 Q 156 63 159 55 L 163 49
+                Q 154 34 159 22 Q 161 16 164 12 Q 174 17 177 33
+                Q 181 31 184 33 Q 187 18 197 12 Q 202 19 203 27
+                Q 205 39 198 48 Q 205 54 202 65 L 199 83
+                Q 196 97 198 106 L 201 159 Q 196 189 195 217 L 195 304 Z
                 """)
         case .liuqin:
             Path(tunerCommands: """
@@ -161,40 +160,61 @@ enum TunerChineseHeadstock: String, TunerHeadstockDrawing {
         }
     }
 
+    private static let liuqinCrestFace = Path(tunerCommands: "M 156 64 C 161 54 169 49 180 49 C 191 49 199 55 204 64 C 209 76 199 91 181 96 C 164 92 152 79 156 64 Z")
+
     private var details: Path {
         switch self {
         case .morinKhuur:
             Path(tunerCommands: """
-                M 159 42 Q 180 28 201 42
-                M 155 67 Q 159 62 166 65 M 194 65 Q 201 62 205 67
-                M 172 58 Q 170 79 165 86 Q 161 92 164 102
-                C 166 116 194 116 196 102 Q 199 92 195 86 Q 190 79 188 58
-                M 170 99 Q 174 96 177 99 M 183 99 Q 186 96 190 99
+                M 162 46 Q 173 44 181 36 Q 186 41 198 44
+                M 162 54 Q 168 54 172 59 M 189 59 Q 194 54 200 54
+                M 172 97 Q 175 97 177 101 M 184 101 Q 187 97 190 97
                 M 162 194 Q 180 200 198 194
-                M 165 264 L 195 264 L 195 270 L 165 270 Z
                 """)
         case .liuqin:
             Path(tunerCommands: """
                 M 150 43 Q 158 43 163 38 Q 173 31 180 32 Q 187 31 197 38 Q 202 43 210 43
                 M 158 101 Q 168 110 180 110 Q 192 110 202 101
-                M 164 107 L 159 243 M 196 107 L 201 243
-                M 154 243 L 206 243 L 206 251 L 154 251 Z
                 M 151 288 L 209 288
                 """)
         case .sanxian:
             Path(tunerCommands: """
-                M 164 225 L 165 68 Q 165 63 170 63 L 190 63 Q 195 63 195 68 L 196 225
-                M 156 226 L 204 226 L 204 232 L 156 232 Z
+                M 138 48 Q 180 55 222 48
                 """)
         case .dombra:
             Path(tunerCommands: """
-                M 151 199 Q 180 196 209 199 L 209 204 Q 180 202 151 204 Z
-                M 155 208 L 205 208 M 155 282 L 205 282
+                M 155 282 L 205 282
                 """)
         case .gaohu:
-            Path(tunerCommands: "M 198 15 Q 205 21 213 34 M 129 279 L 178 279 L 178 285 L 129 285 Z")
+            Path(tunerCommands: "M 198 15 Q 205 21 213 34")
         case .zhonghu:
-            Path(tunerCommands: "M 193 14 Q 200 20 209 30 M 126 281 L 179 281 L 179 287 L 126 287 Z")
+            Path(tunerCommands: "M 193 14 Q 200 20 209 30")
+        }
+    }
+
+    // The carved brow, narrowing bridge and muzzle project in front of the pegbox.
+    private static let horseFace = Path(tunerCommands: """
+        M 159 55 Q 162 49 171 47 Q 176 46 181 43 Q 191 47 198 49 Q 203 51 202 57
+        Q 196 63 193 74 Q 190 83 191 94 Q 192 101 188 107 Q 185 115 180 115
+        Q 175 115 172 107 Q 168 101 170 94 Q 171 82 168 73 Q 166 64 159 58 Z
+        """)
+
+    private var opening: Path? {
+        switch self {
+        case .liuqin: Path(tunerCommands: "M 164 108 Q 180 113 196 108 L 201 243 L 159 243 Z")
+        case .sanxian: Path(tunerCommands: "M 164 225 L 165 68 Q 165 63 170 63 L 190 63 Q 195 63 195 68 L 196 225 Z")
+        default: nil
+        }
+    }
+
+    private var bearing: Path {
+        switch self {
+        case .morinKhuur: Path(roundedRect: CGRect(x: 165, y: 264, width: 30, height: 6), cornerRadius: 1)
+        case .liuqin: Path(roundedRect: CGRect(x: 153, y: 242, width: 54, height: 9), cornerRadius: 1.5)
+        case .sanxian: Path(roundedRect: CGRect(x: 156, y: 226, width: 48, height: 6), cornerRadius: 1)
+        case .dombra: Path(tunerCommands: "M 151 199 Q 180 196 209 199 L 209 205 Q 180 203 151 205 Z")
+        case .gaohu: Path(roundedRect: CGRect(x: 129, y: 279, width: 49, height: 6), cornerRadius: 1)
+        case .zhonghu: Path(roundedRect: CGRect(x: 126, y: 281, width: 53, height: 6), cornerRadius: 1)
         }
     }
 
@@ -227,36 +247,65 @@ enum TunerChineseHeadstock: String, TunerHeadstockDrawing {
         var outside = context
         outside.clip(to: frame, options: .inverse)
 
-        stroke(frame, ink, width)
-        if !picker { stroke(details, ink, 0.9) }
+        let finish = drawing.flatMap { $0.relief ? TunerArtworkRelief(palette: $0.palette, darkWood: $0.palette.dark, outlinesFittings: false) : nil }
+        finish?.raisedBody(frame, in: context, tint: drawing?.completedBodyTint)
+        if finish == nil { stroke(frame, ink, width) }
+        let cavity = opening
+        var rollerLayer = context
+        if let cavity { rollerLayer.clip(to: cavity) }
+        if !picker {
+            if let cavity {
+                if let finish { finish.recess(cavity, in: context) }
+                else { stroke(cavity, ink.opacity(0.70), 0.92) }
+            }
+            if self == .morinKhuur {
+                finish?.raised(Self.horseFace, in: context, height: 0.62, tint: drawing?.completedBodyTint)
+                if finish == nil { stroke(Self.horseFace, ink.opacity(0.85), 0.98) }
+            }
+            if self == .liuqin {
+                if let finish { finish.raised(Self.liuqinCrestFace, in: context, height: 0.45, tint: drawing?.completedBodyTint) }
+                else { stroke(Self.liuqinCrestFace, ink.opacity(0.82), 0.88) }
+            }
+            stroke(details, finish?.edge ?? ink.opacity(0.82), 0.88)
+            finish?.raisedNut(bearing, in: context)
+            if finish == nil { stroke(bearing, ink, 1.0) }
+        }
 
         // Draw all rollers before all strings. Completing a different string
         // should change its ink, never which neighboring wire is visible.
         for (index, peg) in pegs.enumerated() {
             let color = drawing?.color(for: index) ?? ink
+            let tint = drawing?.fittingTint(for: index)
             if self == .dombra {
                 let radius = Self.capRadius
-                let cap = CGRect(x: peg.attachment.x - radius, y: peg.attachment.y - radius,
-                                 width: 2 * radius, height: 2 * radius)
-                stroke(Path(ellipseIn: cap), color, picker ? 5 : 1.3)
+                let cap = Path(ellipseIn: CGRect(x: peg.attachment.x - radius, y: peg.attachment.y - radius,
+                                                  width: 2 * radius, height: 2 * radius))
+                finish?.raised(cap, in: context, height: 0.45, tint: tint)
+                if finish == nil { stroke(cap, color, picker ? 5 : 1.25) }
             } else {
-                stroke(handle(for: peg, picker: picker), color, width, in: outside)
+                let grip = handle(for: peg)
+                finish?.raised(grip, in: outside, height: 0.72, tint: tint)
+                if finish == nil { stroke(grip, color, width, in: outside) }
             }
             if !picker {
-                let shaftColor = drawing?.active == index || drawing?.completed.contains(index) == true ? color
-                    : color.opacity(isHuqin ? 0.86 : 0.63)
-                stroke(exposedShaft(for: peg), shaftColor, 0.88)
+                let shaft = exposedShaft(for: peg)
+                if !shaft.isEmpty {
+                    finish?.raised(shaft, in: rollerLayer, height: 0.34, tint: tint)
+                    if finish == nil { stroke(shaft, tint ?? color.opacity(0.70), 0.9, in: rollerLayer) }
+                }
             }
         }
         if let drawing {
             for index in drawing.paintOrder(pegs.indices) {
                 let strokeWidth = drawing.lineWidth(for: index, normal: 1.04 - CGFloat(index) * 0.07, focused: 1.64)
-                stroke(string(for: pegs[index]), drawing.color(for: index), strokeWidth)
+                stroke(string(for: pegs[index]), drawing.stringColor(for: index), strokeWidth)
+                drawing.drawContacts([CGPoint(x: pegs[index].stringX, y: stringGuide)],
+                                     for: index, in: context, diameter: 1.9)
             }
         }
     }
 
-    private func handle(for peg: Peg, picker: Bool) -> Path {
+    private func handle(for peg: Peg) -> Path {
         // Bent-head handles are rounded turned wood. The two open-box lutes use a
         // more tapered grip, represented without spirals or carved decoration.
         let body: String
@@ -293,12 +342,7 @@ enum TunerChineseHeadstock: String, TunerHeadstockDrawing {
         }
 
         let placement = peg.axis.placement(from: peg.left ? 360 : 0, direction: peg.left ? -1 : 1)
-        var path = Path(tunerCommands: body)
-        if !picker {
-            let end: CGFloat = self == .gaohu ? 274 : 282
-            path.addPath(Path(tunerCommands: "M \(end) -8 Q \(end + 4) 0 \(end) 8"))
-        }
-        return path.applying(placement)
+        return Path(tunerCommands: body).applying(placement)
     }
 
     private func exposedShaft(for peg: Peg) -> Path {
@@ -307,16 +351,17 @@ enum TunerChineseHeadstock: String, TunerHeadstockDrawing {
         case .liuqin, .sanxian:
             let left = self == .liuqin ? 164 - (y - 107) * 5 / 136 : 165
             return Path { path in
-                for offset: CGFloat in [-3, 3] {
-                    path.move(to: peg.axis.point(at: left, offset: offset))
-                    path.addLine(to: peg.axis.point(at: 360 - left, offset: offset))
-                }
+                path.move(to: peg.axis.point(at: left - 2, offset: -3))
+                path.addLine(to: peg.axis.point(at: 362 - left, offset: -3))
+                path.addLine(to: peg.axis.point(at: 362 - left, offset: 3))
+                path.addLine(to: peg.axis.point(at: left - 2, offset: 3))
+                path.closeSubpath()
             }
         case .gaohu, .zhonghu:
             let x = peg.attachment.x
             let edge: CGFloat = self == .gaohu ? 160 : 154
             return Path(tunerCommands: """
-                M \(edge) \(y - 3) L \(x) \(y - 3) Q \(x - 3) \(y) \(x) \(y + 3) L \(edge) \(y + 3)
+                M \(edge) \(y - 3) L \(x) \(y - 3) Q \(x - 3) \(y) \(x) \(y + 3) L \(edge) \(y + 3) Z
                 """)
         case .morinKhuur, .dombra:
             return Path()

@@ -272,6 +272,10 @@ final class TunerAudio: ObservableObject {
     var held: Int?
     var reference = 440
     var response = TunerResponse.balanced
+    var confirmsStringChanges: Bool {
+        get { tracker.confirmsStringChanges }
+        set { tracker.confirmsStringChanges = newValue }
+    }
     var tracksPlucks = false
     var isChromatic = false
     var chromaticRange = ChromaticTuningRange.standard

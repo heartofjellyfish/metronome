@@ -175,12 +175,12 @@ enum TunerRegionalHeadstock: TunerHeadstockDrawing {
             C 144 26 128 17 112 16 Q 113 9 124 4 Q 132 1 136 4
             C 167 20 178 45 171 84 Q 170 90 170 94 L 170 348 Z
             """).applying(transform)
-        let finish = drawing.relief ? TunerArtworkRelief(palette: drawing.palette) : nil
-        finish?.raisedBody(neck, in: context)
-        if finish == nil || drawing.allTuned {
+        let finish = drawing.relief ? TunerArtworkRelief(palette: drawing.palette, darkWood: drawing.palette.dark, outlinesFittings: false) : nil
+        finish?.raisedBody(neck, in: context, tint: drawing.completedBodyTint)
+        if finish == nil {
             context.stroke(neck, with: .color(ink), style: StrokeStyle(lineWidth: 1.35, lineCap: .round, lineJoin: .round))
         }
-        stroke("M 125 18 Q 126 10 135 5 M 131 21 Q 132 13 141 8", in: context, color: ink)
+        stroke("M 125 18 Q 126 10 135 5 M 131 21 Q 132 13 141 8", in: context, color: finish?.edge ?? ink)
 
         // The neck hides the middle of each continuous shaft.
         var outsideNeck = context
@@ -198,16 +198,16 @@ enum TunerRegionalHeadstock: TunerHeadstockDrawing {
         } else {
             stroke(guide, in: context, color: ink, width: 0.92, fill: surface)
         }
-        stroke("M 148 245 L 196 245 M 148 249 L 196 249", in: context, color: ink, width: 0.54)
+        stroke("M 148 245 L 196 245 M 148 249 L 196 249", in: context, color: finish?.edge ?? ink, width: 0.54)
 
         for index in drawing.paintOrder(Self.erhuPegs.indices) {
             let (y, windingX) = Self.erhuPegs[index]
             let color = drawing.color(for: index)
             var peg = outsideNeck
             peg.translateBy(x: 0, y: y * transform.d)
-            finish?.raised(Path(tunerCommands: shaft).applying(transform), in: peg, height: 0.72)
-            let edge = drawing.highlights(index) ? color : finish?.edge ?? color
-            stroke(shaft, in: peg, color: edge, width: 1.1)
+            finish?.raised(Path(tunerCommands: shaft).applying(transform), in: peg, height: 0.72, tint: drawing.fittingTint(for: index))
+            let edge = finish?.edge ?? color
+            if finish == nil { stroke(shaft, in: peg, color: color, width: 1.1) }
             stroke(endRings, in: peg, color: edge, width: 1.1)
 
             let guideX = CGFloat(185 + index * 5)
@@ -216,7 +216,7 @@ enum TunerRegionalHeadstock: TunerHeadstockDrawing {
                 M \(windingX + 3) -4 C \(windingX) -3 \(windingX) 3 \(windingX + 3) 4
                 """, in: peg, color: color, width: 0.7)
             stroke(erhuWire(at: index),
-                   in: context, color: color,
+                   in: context, color: drawing.stringColor(for: index),
                    width: drawing.lineWidth(for: index, normal: 0.82, focused: 1.8))
             drawing.drawContacts([point(guideX, 247)], for: index, in: context, diameter: 1.85)
         }

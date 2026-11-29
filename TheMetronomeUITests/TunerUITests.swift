@@ -371,7 +371,7 @@ final class TunerUITests: XCTestCase {
     func testChineseStringFacesShareGuitarSkinAndKeepControlsReachable() {
         let app = XCUIApplication()
         for skin in ["flat", "sculpted"] {
-            for instrument in ["Guitar", "Pipa", "Erhu", "Guzheng"] {
+            for instrument in ["Guitar", "Pipa", "Erhu", "Guzheng", "Zhongruan", "Liuqin", "Gaohu"] {
                 app.launchArguments = ["--mode-tuner", "--light", "--tuner-instrument=" + instrument,
                                        "--tuner-test-cents=0", "--tuner-test-silent", "-AppleLanguages", "(en)",
                                        "-appearance.controlSkin", skin]
@@ -512,21 +512,19 @@ final class TunerUITests: XCTestCase {
             XCTAssertGreaterThan(strings[3].frame.midY, strings[2].frame.midY)
             XCTAssertTrue(app.buttons["tuner-tuning"].isHittable)
 
-            if instrument == "Zhongruan" {
-                proof(app, "Ruan - open strings")
-                for index in [0, 2, 1, 3] {
-                    XCTAssertTrue(strings[index].isHittable)
-                    strings[index].tap()
-                    XCTAssertEqual(strings[index].value as? String, "In tune")
-                    if index == 2 {
-                        XCTAssertEqual(strings[0].value as? String, "In tune")
-                        XCTAssertNotEqual(strings[1].value as? String, "In tune")
-                        proof(app, "Ruan - two confirmed strings")
-                    }
+            proof(app, instrument + " - open strings")
+            for index in [0, 2, 1, 3] {
+                XCTAssertTrue(strings[index].isHittable)
+                strings[index].tap()
+                XCTAssertEqual(strings[index].value as? String, "In tune")
+                if index == 2 {
+                    XCTAssertEqual(strings[0].value as? String, "In tune")
+                    XCTAssertNotEqual(strings[1].value as? String, "In tune")
+                    proof(app, instrument + " - two confirmed strings")
                 }
-                XCTAssertTrue(strings.allSatisfy { $0.value as? String == "In tune" })
-                proof(app, "Ruan - complete")
             }
+            XCTAssertTrue(strings.allSatisfy { $0.value as? String == "In tune" })
+            proof(app, instrument + " - complete")
             app.terminate()
         }
     }

@@ -93,6 +93,12 @@ struct TunerView: View {
               layout.positions.count == strings.count else { return nil }
         return layout
     }
+    private var chineseHeadstock: TunerChineseHeadstock? {
+        TunerChineseHeadstock.forInstrument(instrumentID, stringCount: strings.count)
+    }
+    private var ruanHeadstock: TunerRuanHeadstock? {
+        TunerRuanHeadstock.forInstrument(instrumentID, stringCount: strings.count)
+    }
     private var regionalHeadstock: TunerRegionalHeadstock? {
         TunerRegionalHeadstock.forInstrument(profile.instrumentName, stringCount: strings.count)
     }
@@ -183,7 +189,8 @@ struct TunerView: View {
     }
     private var instrumentSelection: TunerInstrumentSelection {
         .init(profile: profile, layout: headstock,
-              supportsRelief: headstock?.supportsRelief == true || regionalHeadstock == .erhu || showsGuzheng || showsYangqin)
+              supportsRelief: headstock?.supportsRelief == true || regionalHeadstock == .erhu || showsGuzheng
+                  || showsYangqin || chineseHeadstock != nil || ruanHeadstock != nil)
     }
     private var showsRelief: Bool { instrumentSelection.usesSculptedConsole(design) }
     private var stringDrawing: TunerStringDrawing {
@@ -223,13 +230,13 @@ struct TunerView: View {
                                      centerX: headstock == .bass ? 172 : 180, select: auditionString) {
                         consoleControls
                     }
-                } else if let headstock = TunerChineseHeadstock.forInstrument(instrumentID, stringCount: strings.count) {
+                } else if let headstock = chineseHeadstock {
                     StringTuningFace(p: p, layout: headstock, strings: strings, note: concertNote, reading: audio.reading,
                                      status: statusLabel, drawing: stringDrawing, prefersFlats: profile.prefersFlatStringNotes,
-                                     select: auditionString) { EmptyView() }
-                } else if let headstock = TunerRuanHeadstock.forInstrument(instrumentID, stringCount: strings.count) {
+                                     select: auditionString) { consoleControls }
+                } else if let headstock = ruanHeadstock {
                     StringTuningFace(p: p, layout: headstock, strings: strings, note: concertNote, reading: audio.reading,
-                                     status: statusLabel, drawing: stringDrawing, select: auditionString) { EmptyView() }
+                                     status: statusLabel, drawing: stringDrawing, select: auditionString) { consoleControls }
                 } else if let headstock = regionalHeadstock {
                     StringTuningFace(p: p, layout: headstock, strings: strings, note: concertNote, reading: audio.reading,
                                      status: statusLabel, drawing: stringDrawing, prefersFlats: profile.prefersFlatStringNotes,
@@ -1034,6 +1041,7 @@ struct TunerView: View {
         audio.isChromatic = chromatic
         audio.chromaticRange = chromaticRange
         audio.clearReading(preservingEnvelope: true, waitsForStringAttack: waitsForStringAttack)
+        audio.confirmsStringChanges = profile.instrumentName == "Gaohu"
         audio.tracksPlucks = ["Guitar & bass", "Plucked strings"].contains(profile.family)
             || profile.family == TunerProfile.middleEasternFamily
             || ["Sitar", "Pipa", "Yangqin", "Guzheng", "Guqin", "Koto", "Shamisen"].contains(profile.instrumentName)

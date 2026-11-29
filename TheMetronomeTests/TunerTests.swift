@@ -462,6 +462,23 @@ final class TunerTests: XCTestCase {
         XCTAssertEqual(detunedFrames, [35])
     }
 
+    func testGaohuBowReleaseKeepsTheOuterStringAndAcceptsARealChange() {
+        var tracker = TunerTracker()
+        tracker.confirmsStringChanges = true
+        func read(_ note: Int?, _ time: Double) -> TunerReading? {
+            tracker.read(hz: note.map { TunerPitch.frequency($0, reference: 440) },
+                         reference: 440, targets: [67, 74], held: nil, time: time,
+                         guardsPluckHarmonics: false)
+        }
+        XCTAssertEqual(read(74, 0)?.note, 74)
+        XCTAssertEqual(read(67, 0.021)?.isFresh, false)
+        _ = read(nil, 0.042)
+        XCTAssertEqual(read(67, 0.064)?.note, 74)
+        XCTAssertEqual(read(67, 0.085)?.note, 67)
+        XCTAssertEqual(read(74, 0.106)?.note, 67)
+        XCTAssertEqual(read(74, 0.128)?.note, 74)
+    }
+
     func testQuietRebowUsesDeviceCadenceAndKeepsOtherStringsComplete() {
         for detuning in [-23.0, 23.0] {
             var tracker = TunerTracker()

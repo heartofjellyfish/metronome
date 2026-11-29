@@ -12,8 +12,8 @@ struct TunerInstrumentIcon: View {
                 Image(systemName: "circle.dotted").font(.system(size: 25))
             } else if profile.instrumentName == "Guzheng" {
                 TunerGuzhengArtwork.pickerIcon(p, selected: selected)
-            } else if TunerRuanHeadstock.forInstrument(profile.instrumentID) != nil {
-                TunerRuanHeadstock.pickerIcon(p, selected: selected)
+            } else if let ruan = TunerRuanHeadstock.forInstrument(profile.instrumentID) {
+                ruan.pickerIcon(p, selected: selected)
             } else if let headstock = TunerChineseHeadstock.forInstrument(profile.instrumentID, stringCount: profile.strings.count) {
                 headstock.pickerIcon(p, selected: selected)
             } else if profile.family == TunerProfile.middleEasternFamily,
