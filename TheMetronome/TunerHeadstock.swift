@@ -130,7 +130,6 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
         }
     }
 
-    var supportsRelief: Bool { self != .pipa }
 
     var isHeadless: Bool { self == .headlessGuitar || self == .headlessGuitarSeven }
     private var clampSlant: CGFloat { self == .headlessGuitarSeven ? 0.17 : 0 }
@@ -772,28 +771,45 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
         inside.clip(to: cavity)
         var outside = context
         outside.clip(to: neck, options: .inverse)
+        let finish = reliefFinish(for: drawing)
+        if let finish {
+            finish.raisedBody(neck, in: context)
+            finish.raisedBody(crown, in: context)
+            finish.recess(cavity, in: context)
+        }
         let pegs = pipaPegs
         let halfShaft = Self.pipaStem.height / 2
         for (index, peg) in pegs.enumerated() {
             let color = drawing.color(for: index)
-            drawKey(peg, handle: Self.pipaKey, stem: Self.pipaStem, in: outside, ink: color, surface: surface)
+            drawKey(peg, handle: finish == nil ? Self.pipaKey : Self.pipaKeyOutline, stem: Self.pipaStem,
+                    in: outside, ink: color, surface: surface, finish: finish, highlighted: drawing.highlights(index))
             if cavity.contains(peg.post) {
                 let shaft = Path(CGRect(x: neck.boundingRect.minX, y: peg.post.y - halfShaft,
                                         width: neck.boundingRect.width, height: 2 * halfShaft))
-                inside.stroke(shaft, with: .color(color), lineWidth: 0.85)
+                if let finish {
+                    finish.raised(shaft, in: inside, height: 0.42)
+                }
+                inside.stroke(shaft, with: .color(drawing.highlights(index) ? color : finish?.edge ?? color), lineWidth: 0.85)
             }
         }
 
-        drawPipaProfile(crown: crown, neck: neck, in: context, ink: ink, stroke: Self.outlineStroke)
-        context.stroke(cavity, with: .color(ink), lineWidth: 0.9)
-        context.stroke(Path(roundedRect: nut, cornerRadius: 2), with: .color(ink), lineWidth: 1.2)
-
+        let nutShape = Path(roundedRect: nut, cornerRadius: 2)
         let firstXiang = contour("M 161 228 L 199 228 L 199.5 233 L 160.5 233 Z")
-        context.stroke(firstXiang, with: .color(ink), lineWidth: 0.85)
+        if let finish {
+            finish.raisedNut(nutShape, in: context)
+            finish.raised(firstXiang, in: context, height: 0.45)
+        } else {
+            context.stroke(cavity, with: .color(ink), lineWidth: 0.9)
+            context.stroke(nutShape, with: .color(ink), lineWidth: 1.2)
+            context.stroke(firstXiang, with: .color(ink), lineWidth: 0.85)
+        }
+        if finish == nil || drawing.allTuned {
+            drawPipaProfile(crown: crown, neck: neck, in: context, ink: ink, stroke: Self.outlineStroke)
+        }
 
         for index in drawing.paintOrder(pegs.indices) {
             let peg = pegs[index]
-            let color = drawing.color(for: index)
+            let color = drawing.relief ? drawing.stringColor(for: index) : drawing.color(for: index)
             let weight = widths[index]
             if cavity.contains(peg.post) {
                 drawPegboxWinding(peg, halfShaft: halfShaft, in: context, inside: inside, color: color, weight: weight)

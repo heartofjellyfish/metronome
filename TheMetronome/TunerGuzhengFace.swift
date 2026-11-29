@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct TunerGuzhengFace: View {
+struct TunerGuzhengFace<Console: View>: View {
     let p: InstrumentPalette
     let note: Int?
     let reading: TunerReading?
@@ -16,36 +16,42 @@ struct TunerGuzhengFace: View {
     let showOverview: () -> Void
     let select: (Int, TunerReferenceAction) -> Void
 
-    private static let rowHeight: CGFloat = 44
-    private static let detailRowHeight: CGFloat = 34
-    private static let contentWidth: CGFloat = 340
-    private static let detailWidth = contentWidth - 20
-    private static let detailTop: CGFloat = 278
-    private static let farRimY: CGFloat = 9
-    private static let firstWireY = farRimY + detailRowHeight
-    private static let nearRimY = firstWireY + 7 * detailRowHeight + 3
-    private static let detailHeight = nearRimY + 5
-    private static let bodyLeft: CGFloat = 66
+    @ViewBuilder let console: () -> Console
+
+    private static var rowHeight: CGFloat { 44 }
+    private static var detailRowHeight: CGFloat { 34 }
+    private static var contentWidth: CGFloat { 340 }
+    private static var detailWidth: CGFloat { contentWidth - 20 }
+    private static var detailTop: CGFloat { 278 }
+    private static var farRimY: CGFloat { 9 }
+    private static var firstWireY: CGFloat { farRimY + detailRowHeight }
+    private static var nearRimY: CGFloat { firstWireY + 7 * detailRowHeight + 3 }
+    private static var detailHeight: CGFloat { nearRimY + 5 }
+    private static var bodyLeft: CGFloat { 66 }
 
     var body: some View {
-        InstrumentNeedleFace(p: p, note: note, reading: reading, status: status, readoutScale: 0.88, readoutY: 210,
+        let offset: CGFloat = drawing.relief ? 64 : 0
+        InstrumentNeedleFace(p: p, note: note, reading: reading, status: status,
+                             readoutScale: drawing.relief ? TunerConsoleMetrics.readoutScale : 0.88, readoutY: drawing.relief ? TunerConsoleMetrics.readoutY : 210,
+                             showsTuningConsole: drawing.relief, faceHeight: drawing.relief ? TunerConsoleMetrics.faceHeight : 637,
                              previewingNote: soundingString != nil) {
+            if drawing.relief { console().position(x: 180, y: TunerConsoleMetrics.controlsY) }
             if let index = drawing.active, strings.indices.contains(index) {
                 Text(String(format: tunerText("String %d"), index + 1))
                     .font(InstrumentType.value(14)).monospacedDigit()
                     .foregroundStyle(soundingString == index ? p.tunerReferenceInk
-                                     : drawing.completed.contains(index) ? p.tuningGreen : p.ink)
+                                     : drawing.completed.contains(index) ? drawing.confirmationColor : p.ink)
                     .accessibilityIdentifier("tuner-current-string")
-                    .position(x: 180, y: 263)
+                    .position(x: 180, y: 263 + offset)
             }
             if showsAll {
-                overviewArtwork.position(x: 180, y: 356)
-                overviewTargets.position(x: 180, y: 502)
+                overviewArtwork.position(x: 180, y: 356 + offset)
+                overviewTargets.position(x: 180, y: 502 + offset)
             } else {
                 let group = groups[groupIndex]
-                detailArtwork(group).position(x: 180, y: Self.detailTop + Self.detailHeight / 2)
+                detailArtwork(group).position(x: 180, y: Self.detailTop + offset + Self.detailHeight / 2)
             }
-            groupSelector.position(x: 180, y: 612)
+            groupSelector.position(x: 180, y: 612 + offset)
         }
     }
 
@@ -189,7 +195,7 @@ struct TunerGuzhengFace: View {
         let playing = soundingString == index
         let active = drawing.active == index
         let pitch = strings[index]
-        let color = playing ? p.tunerReferenceInk : tuned ? p.tuningGreen : p.ink
+        let color = playing ? p.tunerReferenceInk : tuned ? drawing.confirmationColor : p.ink
         let number = Text(String(index + 1))
             .font(.system(size: overview ? 10 : 13, weight: .semibold).monospacedDigit())
             .foregroundStyle(playing || tuned ? color : overview ? p.muted : p.ink)
@@ -203,7 +209,7 @@ struct TunerGuzhengFace: View {
                 VStack(spacing: 1) {
                     HStack(spacing: 3) {
                         number
-                        if tuned { stringIndicator("checkmark", ink: p.tuningGreen) }
+                        if tuned { stringIndicator("checkmark", ink: drawing.confirmationColor) }
                     }
                     note
                 }
@@ -219,7 +225,7 @@ struct TunerGuzhengFace: View {
                 HStack(spacing: 4) {
                     number.frame(width: 18, alignment: .trailing)
                     note
-                    if tuned { stringIndicator("checkmark", ink: p.tuningGreen) }
+                    if tuned { stringIndicator("checkmark", ink: drawing.confirmationColor) }
                 }
                 .frame(width: 63, height: 27, alignment: .leading)
                 .background {

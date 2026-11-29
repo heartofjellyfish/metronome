@@ -87,7 +87,9 @@ enum TunerGuzhengArtwork {
         let yScale = frame.height / size.height
         let placement = CGAffineTransform(a: xScale, b: 0, c: 0, d: yScale, tx: frame.minX, ty: frame.minY)
         let ink = drawing.outline
-        context.stroke(outline.applying(placement), with: .color(ink), lineWidth: 1.05)
+        let body = outline.applying(placement)
+        if drawing.relief { TunerArtworkRelief(palette: drawing.palette).raisedBody(body, in: context) }
+        if !drawing.relief || drawing.allTuned { context.stroke(body, with: .color(ink), lineWidth: 1.05) }
         context.stroke(tailBridge.applying(placement), with: .color(ink.opacity(0.90)), lineWidth: 1.12)
 
         let top = frame.minY + farRim * yScale
@@ -147,6 +149,18 @@ enum TunerGuzhengArtwork {
                 path.addQuadCurve(to: CGPoint(x: right - radius, y: bottom), control: CGPoint(x: right, y: bottom))
             }
         }
+        let finish = drawing.relief ? TunerArtworkRelief(palette: drawing.palette) : nil
+        if let finish {
+            // Open ends of the zoomed region fade out with the instrument edges.
+            var well = context
+            well.clipToLayer { mask in
+                mask.fill(Path(frame), with: bodyStroke)
+            }
+            let depth = CGRect(x: pinX, y: top - (showsFarRim ? 0 : radius * 2),
+                               width: right - pinX, height: bottom - top + (showsFarRim ? 0 : radius * 2)
+                                   + (showsNearRim ? 0 : radius * 2))
+            finish.recess(Path(roundedRect: depth, cornerRadius: radius), in: well)
+        }
         context.stroke(rim, with: bodyStroke, lineWidth: 1)
         context.stroke(verticalLine(x: front, top: top, bottom: bottom), with: bodyStroke, lineWidth: 0.78)
         context.stroke(verticalLine(x: pinX, top: top, bottom: bottom), with: bodyStroke, lineWidth: 0.63)
@@ -174,7 +188,7 @@ enum TunerGuzhengArtwork {
             drawContact(at: hole, diameter: 3.4 * hardwareScale, lineWidth: 0.83 * hardwareScale,
                         ink: color, surface: surface, in: context)
             drawTuningPin(at: pin, scale: CGSize(width: hardwareScale, height: 0.72),
-                          ink: color, surface: surface, in: context)
+                          ink: color, surface: surface, finish: finish, in: context)
         }
     }
 
@@ -224,10 +238,14 @@ enum TunerGuzhengArtwork {
     }
 
     private static func drawTuningPin(at pin: CGPoint, scale: CGSize, ink: Color, surface: Color,
-                                      in context: GraphicsContext) {
+                                      finish: TunerArtworkRelief?, in context: GraphicsContext) {
         let placement = CGAffineTransform(a: scale.width, b: 0, c: 0, d: scale.height, tx: pin.x, ty: pin.y)
         let body = shaft.applying(placement)
-        context.fill(body, with: .color(surface))
+        if let finish {
+            finish.raised(body, in: context, height: 0.62)
+        } else {
+            context.fill(body, with: .color(surface))
+        }
 
         // The run from the hole to the pin turns down behind the front rail.
         // Only the turns around the exposed shaft are visible from above.

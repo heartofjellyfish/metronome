@@ -368,6 +368,44 @@ final class TunerUITests: XCTestCase {
         }
     }
 
+    func testChineseStringFacesShareGuitarSkinAndKeepControlsReachable() {
+        let app = XCUIApplication()
+        for skin in ["flat", "sculpted"] {
+            for instrument in ["Guitar", "Pipa", "Erhu", "Guzheng"] {
+                app.launchArguments = ["--mode-tuner", "--light", "--tuner-instrument=" + instrument,
+                                       "--tuner-test-cents=0", "--tuner-test-silent", "-AppleLanguages", "(en)",
+                                       "-appearance.controlSkin", skin]
+                app.launch()
+                let picker = app.buttons["tuner-instruments"]
+                let tuning = app.buttons["tuner-tuning"]
+                XCTAssertTrue(tuning.waitForExistence(timeout: 5))
+                XCTAssertTrue(picker.isHittable && tuning.isHittable)
+                XCTAssertEqual(app.buttons.matching(identifier: "tuner-instruments").count, 1)
+                if skin == "sculpted" {
+                    XCTAssertEqual(picker.frame.midY, tuning.frame.midY, accuracy: 1)
+                } else {
+                    XCTAssertLessThan(picker.frame.maxY, tuning.frame.minY)
+                }
+                if instrument == "Guzheng" { app.buttons["tuner-strings-group-low"].tap() }
+                let target = app.buttons[instrument == "Guzheng" ? "tuner-string-20" : "tuner-string-0"]
+                target.tap()
+                XCTAssertTrue(waitForValue(target, "In tune", timeout: 3))
+                proof(app, "Chinese styles " + skin + " " + instrument)
+                if instrument == "Guzheng" {
+                    app.buttons["tuner-strings-layout-all"].tap()
+                    XCTAssertEqual(target.value as? String, "In tune")
+                    proof(app, "Chinese styles " + skin + " Guzheng All")
+                }
+                tuning.tap()
+                let close = app.buttons["tuner-close-options"]
+                XCTAssertTrue(close.waitForExistence(timeout: 3))
+                close.tap()
+                XCTAssertTrue(target.isHittable)
+                app.terminate()
+            }
+        }
+    }
+
     func testPipaNotesFollowTheirPegsAndKeepTunedStrings() {
         let app = XCUIApplication()
         app.launchArguments = ["--light", "--mode-tuner", "--tuner-instrument=Pipa", "--tuner-test-cents=0",
@@ -855,7 +893,8 @@ final class TunerUITests: XCTestCase {
         let pixels = try XCTUnwrap(context.data?.assumingMemoryBound(to: UInt8.self))
         return stride(from: 0, to: crop.width * crop.height * 4, by: 4).reduce(into: 0) { count, offset in
             let green = Int(pixels[offset + 1])
-            if green >= Int(pixels[offset]) + 18 && green >= Int(pixels[offset + 2]) + 9 { count += 1 }
+            // The warm relief skin confirms with olive (#66762E); flat uses a cooler green.
+            if green >= Int(pixels[offset]) + 10 && green >= Int(pixels[offset + 2]) + 12 { count += 1 }
         }
     }
 

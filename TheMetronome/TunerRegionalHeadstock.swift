@@ -175,7 +175,11 @@ enum TunerRegionalHeadstock: TunerHeadstockDrawing {
             C 144 26 128 17 112 16 Q 113 9 124 4 Q 132 1 136 4
             C 167 20 178 45 171 84 Q 170 90 170 94 L 170 348 Z
             """).applying(transform)
-        context.stroke(neck, with: .color(ink), style: StrokeStyle(lineWidth: 1.35, lineCap: .round, lineJoin: .round))
+        let finish = drawing.relief ? TunerArtworkRelief(palette: drawing.palette) : nil
+        finish?.raisedBody(neck, in: context)
+        if finish == nil || drawing.allTuned {
+            context.stroke(neck, with: .color(ink), style: StrokeStyle(lineWidth: 1.35, lineCap: .round, lineJoin: .round))
+        }
         stroke("M 125 18 Q 126 10 135 5 M 131 21 Q 132 13 141 8", in: context, color: ink)
 
         // The neck hides the middle of each continuous shaft.
@@ -185,11 +189,15 @@ enum TunerRegionalHeadstock: TunerHeadstockDrawing {
             M 202 -4 L 147 -4 C 118 -4 86 -16 56 -15
             C 40 -15 38 -9 38 0 C 38 9 41 15 54 15
             C 85 16 117 4 147 4 L 202 4 Q 206 4 206 0 Q 206 -4 202 -4 Z
-            M 50 -14 C 44 -9 44 9 50 14 M 55 -14 C 50 -9 50 9 55 14
             """
+        let endRings = "M 50 -14 C 44 -9 44 9 50 14 M 55 -14 C 50 -9 50 9 55 14"
 
         let guide = "M 147 241 L 194 241 Q 197 241 197 244 L 197 250 Q 197 253 194 253 L 147 253 Z"
-        stroke(guide, in: context, color: ink, width: 0.92, fill: surface)
+        if let finish {
+            finish.raised(Path(tunerCommands: guide).applying(transform), in: context, height: 0.48)
+        } else {
+            stroke(guide, in: context, color: ink, width: 0.92, fill: surface)
+        }
         stroke("M 148 245 L 196 245 M 148 249 L 196 249", in: context, color: ink, width: 0.54)
 
         for index in drawing.paintOrder(Self.erhuPegs.indices) {
@@ -197,7 +205,10 @@ enum TunerRegionalHeadstock: TunerHeadstockDrawing {
             let color = drawing.color(for: index)
             var peg = outsideNeck
             peg.translateBy(x: 0, y: y * transform.d)
-            stroke(shaft, in: peg, color: color, width: 1.1)
+            finish?.raised(Path(tunerCommands: shaft).applying(transform), in: peg, height: 0.72)
+            let edge = drawing.highlights(index) ? color : finish?.edge ?? color
+            stroke(shaft, in: peg, color: edge, width: 1.1)
+            stroke(endRings, in: peg, color: edge, width: 1.1)
 
             let guideX = CGFloat(185 + index * 5)
             stroke("""

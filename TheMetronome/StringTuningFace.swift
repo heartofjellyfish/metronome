@@ -23,16 +23,16 @@ struct StringTuningFace<Layout: TunerHeadstockDrawing, TuningSelector: View>: Vi
 
     var body: some View {
         InstrumentNeedleFace(p: p, note: note, reading: reading, status: status, prefersFlats: prefersFlats,
-                             readoutScale: drawing.relief ? 0.83 : 1,
-                             readoutY: drawing.relief ? 174 : 222,
+                             readoutScale: drawing.relief ? TunerConsoleMetrics.readoutScale : 1,
+                             readoutY: drawing.relief ? TunerConsoleMetrics.readoutY : 222,
                              showsTuningConsole: drawing.relief,
-                             faceHeight: drawing.relief ? 702 : 637, previewingNote: drawing.auditioning != nil) {
+                             faceHeight: drawing.relief ? TunerConsoleMetrics.faceHeight : 637, previewingNote: drawing.auditioning != nil) {
             TunerHeadstockView(p: p, layout: layout, strings: strings, drawing: drawing, prefersFlats: prefersFlats, select: select)
                 .frame(width: 360, height: 330)
                 .scaleEffect(x: drawing.relief ? 1.04 : 1.02, y: drawing.relief ? 1.10 : 1.02)
                 .position(x: centerX, y: drawing.relief ? 505 : 475)
             if drawing.relief {
-                tuningSelector().position(x: 180, y: 266)
+                tuningSelector().position(x: 180, y: TunerConsoleMetrics.controlsY)
             }
         }
     }

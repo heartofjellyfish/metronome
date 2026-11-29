@@ -6,10 +6,10 @@ struct TunerInstrumentSelection: Equatable {
     let profile: TunerProfile
     let layout: TunerHeadstock?
 
-    var supportsYangqinRelief = false
+    let supportsRelief: Bool
 
     func usesSculptedConsole(_ skin: ControlSkin) -> Bool {
-        skin == .sculpted && (layout?.supportsRelief == true || supportsYangqinRelief)
+        skin == .sculpted && supportsRelief
     }
 }
 
@@ -181,7 +181,10 @@ struct TunerView: View {
     private var notation: TunerPitchNotation {
         TunerPitchNotation(writtenOffset: profile.writtenOffset, prefersWritten: written)
     }
-    private var instrumentSelection: TunerInstrumentSelection { .init(profile: profile, layout: headstock, supportsYangqinRelief: showsYangqin) }
+    private var instrumentSelection: TunerInstrumentSelection {
+        .init(profile: profile, layout: headstock,
+              supportsRelief: headstock?.supportsRelief == true || regionalHeadstock == .erhu || showsGuzheng || showsYangqin)
+    }
     private var showsRelief: Bool { instrumentSelection.usesSculptedConsole(design) }
     private var stringDrawing: TunerStringDrawing {
         TunerStringDrawing(palette: p, liveState: audio.reading?.state, active: activeString,
@@ -230,7 +233,7 @@ struct TunerView: View {
                 } else if let headstock = regionalHeadstock {
                     StringTuningFace(p: p, layout: headstock, strings: strings, note: concertNote, reading: audio.reading,
                                      status: statusLabel, drawing: stringDrawing, prefersFlats: profile.prefersFlatStringNotes,
-                                     select: auditionString) { EmptyView() }
+                                     select: auditionString) { consoleControls }
                 } else if showsGuzheng {
                     TunerGuzhengFace(p: p, note: concertNote, reading: audio.reading, status: statusLabel,
                                      strings: strings, drawing: stringDrawing, groups: groups,
@@ -238,7 +241,7 @@ struct TunerView: View {
                                      showsAll: stringListLayout == .all,
                                      soundingString: audio.referenceTone?.wire,
                                      canPlay: eligible, chooseGroup: chooseGuzhengGroup,
-                                     showOverview: showGuzhengOverview, select: auditionString)
+                                     showOverview: showGuzhengOverview, select: auditionString) { consoleControls }
                 } else {
                     InstrumentTuningDisplay(profile: profile, p: p, note: concertNote, reading: audio.reading,
                                             status: statusLabel, notation: notation,
@@ -433,7 +436,7 @@ struct TunerView: View {
     }
 
     private var tuningSelector: some View {
-        let compact = headstock?.supportsRelief == true
+        let compact = headstock != nil && headstock != .pipa
         return Button(action: openTuning) {
             Text(tuningTitle)
                 .font(compact ? InstrumentType.value(16) : .system(size: 20))
