@@ -64,3 +64,7 @@ iPhone 17e 模拟器，iOS 27.2，应用基线 1580dc1。复看了古筝四个�
 **二胡保留当前持续音处理与界面。** 使用 CCMUSIC 的专业演奏者分弓录音。取公开示范 detache_01，另用独立的自相关音高核对 validation 中标为 detache 的样本，取 4 段 D₄ 与 5 段 A₄（分别为行 1、61、157、226 和 86、122、179、194、223）。9 段均在 116 ms 给出对应弦的首次有效读数，全段均未跳至另一根弦。该时间从文件片段起点算。音高偏高的演奏保留偏差，不能仅以绿勾率判断手感。[CCMUSIC 二胡技法录音](https://ccmusic-database.github.io/en/database/ccm.html) · [验证集](https://huggingface.co/datasets/ccmusic-database/erhu_playing_tech)
 
 把分弓示范 D₄、重复 D₄、略偏高的 D₄（validation 第 1 行）和 A₄（第 179 行）依次回放，每段间隔 250 ms。前三段分别于 0.58 s 确认、0.56 s 再次确认、0.38 s 判定持续跑调，随后正确切到外弦。此项衡量软件对录音的反应。手持 iPhone 现场起弓、室内串音和演奏者主观感受仍待实琴验证。
+
+### 琵琶琴头的实物依据
+
+以敦煌 541 的同琴正、侧面照片核对轴箱、山口和第一相，再用敦煌浅色轴款的正面照片复核轮廓。四柄使用相同的握持部轮廓，按左右槽壁镜像安装，沿高度交错。轴把圆肩收至短杆，槽中露出同轴的绕弦段，轴尖收在对侧壁内。山口的承弦唇和下方立面分开绘制，第一相在其下方单独起面。照片用于判断投影比例与遮挡，浮雕深度按手机阅读尺度处理。保留此前确认的素面如意头。[敦煌 541 多角度实拍](https://www.soundofasia.com/products/dunhuang-collection-pipa-burmese-rosewood-with-camel-bone) · [敦煌浅色轴款正面实拍](https://www.easonmusicstore.com/products/professional-rosewood-pipa-by-shanghai-dunhuang-yun-with-faux-bone-neck-and-pegs)
