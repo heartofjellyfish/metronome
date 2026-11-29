@@ -139,9 +139,18 @@ enum TunerPresets {
             ("Sawmill", [67,50,55,60,62]), ("Open D", [66,50,54,57,62]),
             ("Open C", [67,48,55,60,64]), ("Open D with A drone", [69,50,54,57,62]),
         ],
+        "Zhongruan": [("Fifths", [43,50,57,64])],
+        "Daruan": [("Fifths", [36,43,50,57])],
+        "Liuqin": [("A–D–A–D", [57,62,69,74])],
+        "Gaohu": [("A4–E5", [69,76])],
+        "Zhonghu": [("A3–E4", [57,64])],
+        "Dombra": [
+            ("Shertpe fifths", [50,57]), ("Song accompaniment", [48,53]),
+        ],
         "Morin khuur": [("F3–B♭3", [53,58])],
         "Large sanxian": [("D2–A2–D3", [38,45,50])],
         "Erhu": [
+            ("Erquan strings", [55,62]),
             ("Whole step down", [60,67]), ("Half step down", [61,68]),
             ("Half step up", [63,70]),
         ],

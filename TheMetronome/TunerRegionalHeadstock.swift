@@ -167,14 +167,41 @@ enum TunerRegionalHeadstock: TunerHeadstockDrawing {
         context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
     }
 
-    private func drawErhu(in context: GraphicsContext, surface: Color, drawing: TunerStringDrawing) {
-        let ink = drawing.outline
-        // Dunhuang 04A head and neck through the qianjin.
-        let neck = Path(tunerCommands: """
+    private static let erhuNeck = Path(tunerCommands: """
             M 149 348 L 149 94 C 149 77 156 61 151 45
             C 144 26 128 17 112 16 Q 113 9 124 4 Q 132 1 136 4
             C 167 20 178 45 171 84 Q 170 90 170 94 L 170 348 Z
-            """).applying(transform)
+            """)
+
+    private static let erhuShaft = """
+            M 202 -4 L 147 -4 C 118 -4 86 -16 56 -15
+            C 40 -15 38 -9 38 0 C 38 9 41 15 54 15
+            C 85 16 117 4 147 4 L 202 4 Q 206 4 206 0 Q 206 -4 202 -4 Z
+            """
+
+    static func erhuPickerIcon(_ palette: InstrumentPalette, selected: Bool) -> some View {
+        Canvas { canvas, size in
+            let scale = (size.height - 2) / 262
+            var icon = canvas
+            icon.translateBy(x: size.width / 2 - 122 * scale, y: 1)
+            icon.scaleBy(x: scale, y: scale)
+            let head = erhuNeck.intersection(Path(CGRect(x: 0, y: 0, width: 225, height: 262)))
+            let ink = GraphicsContext.Shading.color(selected ? Color(hex: 0xF5F0E2) : palette.ink)
+            let line = StrokeStyle(lineWidth: 5.8, lineCap: .round, lineJoin: .round)
+            icon.stroke(head, with: ink, style: line)
+            icon.clip(to: head, options: .inverse)
+            for peg in erhuPegs {
+                let shaft = Path(tunerCommands: erhuShaft).offsetBy(dx: 0, dy: peg.0)
+                icon.stroke(shaft, with: ink, style: line)
+            }
+        }
+        .frame(width: 35, height: 32)
+    }
+
+    private func drawErhu(in context: GraphicsContext, surface: Color, drawing: TunerStringDrawing) {
+        let ink = drawing.outline
+        // Dunhuang 04A head and neck through the qianjin.
+        let neck = Self.erhuNeck.applying(transform)
         let finish = drawing.relief ? TunerArtworkRelief(palette: drawing.palette, darkWood: drawing.palette.dark, outlinesFittings: false) : nil
         finish?.raisedBody(neck, in: context, tint: drawing.completedBodyTint)
         if finish == nil {
@@ -185,11 +212,7 @@ enum TunerRegionalHeadstock: TunerHeadstockDrawing {
         // The neck hides the middle of each continuous shaft.
         var outsideNeck = context
         outsideNeck.clip(to: neck, options: .inverse)
-        let shaft = """
-            M 202 -4 L 147 -4 C 118 -4 86 -16 56 -15
-            C 40 -15 38 -9 38 0 C 38 9 41 15 54 15
-            C 85 16 117 4 147 4 L 202 4 Q 206 4 206 0 Q 206 -4 202 -4 Z
-            """
+        let shaft = Self.erhuShaft
         let endRings = "M 50 -14 C 44 -9 44 9 50 14 M 55 -14 C 50 -9 50 9 55 14"
 
         let guide = "M 147 241 L 194 241 Q 197 241 197 244 L 197 250 Q 197 253 194 253 L 147 253 Z"

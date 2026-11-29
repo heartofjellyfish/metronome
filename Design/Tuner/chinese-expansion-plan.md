@@ -94,3 +94,19 @@ iPhone 17e 模拟器，iOS 27.2，应用基线 1580dc1。复看了古筝四个�
 **高胡收弓复测。** 用 CCOM-HuQin v2.0 的高胡分弓强奏 1、2 号片段（`SinglePT/Gaohu/DuanG/2_1_4_1_0_1_0_0_{1,2}.wav`）。独立自相关核对两段的主要音高均为 D₅。48 kHz 原始录音经调音器现有输入和追踪流程回放，两段均在 107 ms 首次读出 D₅。原先第 2 段在 299 ms 短暂显示 G₄。高胡自动选弦现要求连续两次测到新弦，两段复测均未显示 G₄。另以 21 ms 间隔的输入核对，真正从外弦到内弦再返回，两次均在第二次有效测量时切换。手动指定弦立即生效。数据集未标注空弦指法，这里只验证所听音高。中胡抽查的强奏片段不在目标空弦音域，未计为空弦验证。[CCOM-HuQin 录音和命名说明](https://zenodo.org/records/8140034)
 
 预览 96 已在 iPhone 安装并从中阮调音页截屏。模拟器逐件对照平面、浅色浮雕与深色浮雕，验收五种阮逐根点弦，另以二胡覆盖全准、尾音、抖动以及持续偏高／偏低后撤绿。浮雕的绿落在弦、轴面与最终琴身，保留受光面。低音阮轴把的实际截面和十二种实琴的现场手感仍是开放验证项。
+
+### 预览 97 的小图标与定弦盘点
+
+十二个琴头入口均用程序线稿，调音页乐器键和乐器表共用同一个组件。五种阮使用各自冠形，其余六种沿用已核对的造型，二胡补为由敦煌 04A 主图的琴杆和两个贯穿轴生成的小图。小阮和高音阮、高胡和中胡在真实尺寸下相近，表格以乐器名区分。
+
+这十二个条目共有 25 个内置选项（含各自默认）；自定义按乐器保存。此次八个新增选项如下。音高依 App 的物理弦序，拨弦类从粗至细，胡琴从内至外。
+
+| 乐器 | 加入的定弦 | 依据 |
+| --- | --- | --- |
+| 中阮、大阮 | 五度定弦 G₂ D₃ A₃ E₄、C₂ G₂ D₃ A₃ | [乐器改良记录](https://www.huain.com/article/zonghe/2024/0319/2607.html)、[Jade 演奏采样手册](https://www.strezov-sampling.com/data/uploads/products/64/f72bae6527fe8ab7edc1033bf56a69d5.pdf) |
+| 柳琴 | A₃ D₄ A₄ D₅。从标准定弦只改第四、第二弦 | [《An Instrumental Guide to the Chinese Orchestra》柳琴一章](https://intermusic.lmta.lt/pluginfile.php/1547/mod_resource/content/2/QI-An_Instrumental_Guide_To_The_Chinese_Orchestra.pdf) |
+| 二胡 | 二泉专用弦 G₃ D₄。按所装弦组选用 | [宋飞的演奏说明](https://www.cntv.cn/program/ml12/20040706/100410.shtml)、[古月琴坊二泉专用弦](https://maccorp.co.jp/erhu/string2.html) |
+| 高胡、中胡 | A₄ E₅、A₃ E₄。相同音名，相差一个八度 | [高胡定弦课程](https://mooc1.chaoxing.com/mooc-ans/ztnodedetailcontroller/visitnodedetail?_from_=&courseId=83815303&knowledgeId=83815392&rtag=)、[中音二胡乐队定弦](https://cloud.hakka.gov.tw/site/hakka/public/%E8%AA%8D%E8%AD%98%E6%A8%82%E5%99%A8-1835-8648.html) |
+| 冬不拉 | 舍尔特佩五度 D₃ A₃、弹唱伴奏 C₃ F₃ | [Burau 的演奏用途说明](https://play.google.com/store/apps/details?id=kz.sj.dombyratuner)、[D₃ G₃ 标准音区](https://dombra.online/tuner)。在本条目的 D₃ G₃ 双弦琴上对应换弦，仅指这两种用法的常见起音；地域、唱腔音高仍可自定义。 |
+
+小阮、高音阮、低音阮保留各自标准和自定义。同名异制与京剧伴奏的音高继续按琴型核验。马头琴、大三弦各已有两组，琵琶保留已定稿的六组；古筝、古琴和扬琴的专页另行评估。选二胡的 D 调或 G 调指法而保持 D₄ A₄ 两根空弦时，无须切定弦。
