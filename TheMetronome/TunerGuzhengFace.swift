@@ -40,17 +40,20 @@ struct TunerGuzhengFace<Console: View>: View {
 
     var body: some View {
         let offset: CGFloat = drawing.relief ? 64 : 0
+        let artworkOffset = offset - (drawing.relief ? 22 : 0)
         InstrumentNeedleFace(p: p, note: note, reading: reading, status: status,
-                             stringName: activeStringName, readoutScale: drawing.relief ? TunerConsoleMetrics.readoutScale : 0.88, readoutY: drawing.relief ? TunerConsoleMetrics.readoutY : 210,
+                             stringName: activeStringName,
+                             readoutScale: drawing.relief ? 0.79 : 0.88,
+                             readoutY: drawing.relief ? TunerConsoleMetrics.readoutY - 8 : 210,
                              showsTuningConsole: drawing.relief, faceHeight: drawing.relief ? TunerConsoleMetrics.faceHeight : 637,
                              previewingNote: soundingString != nil) {
             if drawing.relief { console().position(x: 180, y: TunerConsoleMetrics.controlsY) }
             if showsAll {
-                overviewArtwork.position(x: 180, y: 356 + offset)
-                overviewTargets.position(x: 180, y: 502 + offset)
+                overviewArtwork.position(x: 180, y: 356 + artworkOffset)
+                overviewTargets.position(x: 180, y: 502 + offset - (drawing.relief ? 8 : 0))
             } else {
                 let group = groups[groupIndex]
-                detailArtwork(group).position(x: 180, y: Self.detailTop + offset + Self.detailHeight / 2)
+                detailArtwork(group).position(x: 180, y: Self.detailTop + artworkOffset + Self.detailHeight / 2)
             }
             groupSelector.position(x: 180, y: 612 + offset)
         }
