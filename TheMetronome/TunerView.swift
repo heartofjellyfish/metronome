@@ -191,7 +191,7 @@ struct TunerView: View {
     }
     private var instrumentSelection: TunerInstrumentSelection {
         .init(profile: profile, layout: headstock,
-              supportsRelief: headstock?.supportsRelief == true || regionalHeadstock == .erhu || showsGuzheng
+              supportsRelief: headstock != nil || regionalHeadstock == .erhu || showsGuzheng
                   || zither == .guqin || showsYangqin || chineseHeadstock != nil || ruanHeadstock != nil)
     }
     private var showsRelief: Bool { instrumentSelection.usesSculptedConsole(design) }

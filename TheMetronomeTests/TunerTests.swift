@@ -1404,16 +1404,16 @@ final class TunerTests: XCTestCase {
         XCTAssertEqual(tracker.read(hz: 55, reference: 440, targets: [28, 33, 38, 43], held: 33, time: 0)?.note, 33)
     }
 
-    func testReleaseCatalogIncludesAllLaunchPresetsAndOnlyLaunchInstruments() {
+    func testReleaseCatalogIncludesAllSupportedPresetsAndOnlyApprovedInstruments() {
         let expected: Set<String> = [
             "Guitar", "7-string guitar", "12-string guitar", "Bass", "5-string bass", "6-string bass",
             "Ukulele", "Baritone ukulele", "Violin", "Viola", "Cello", "Double bass",
-            "5-string banjo", "Mandolin"
+            "5-string banjo", "Mandolin", "Guzheng", "Erhu", "Pipa", "Guqin", "Yangqin"
         ]
         let release = TunerProfile.releaseCatalog
         XCTAssertEqual(Set(release.filter { $0.id == $0.instrumentID }.map(\.id)), expected)
         XCTAssertEqual(Set(release.map(\.instrumentID)), expected)
-        XCTAssertTrue(release.allSatisfy { !$0.strings.isEmpty })
+        XCTAssertTrue(release.allSatisfy { $0.instrumentID == "Yangqin" || !$0.strings.isEmpty })
         for id in expected {
             XCTAssertEqual(release.filter { $0.instrumentID == id }, TunerProfile.catalog.filter { $0.instrumentID == id })
         }

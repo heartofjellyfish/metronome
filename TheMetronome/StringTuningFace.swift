@@ -47,7 +47,6 @@ struct TunerStringDrawing {
     var relief = false
     var auditioning: Int? = nil
 
-    var completedBodyTint: Color? { allTuned ? confirmationColor : nil }
     var allTuned: Bool { stringCount > 0 && (0..<stringCount).allSatisfy(completed.contains) }
     var confirmationColor: Color { relief && !palette.dark ? Color(hex: 0x66762E) : palette.tuningGreen }
     var completedBodyTint: Color? { allTuned ? confirmationColor : nil }

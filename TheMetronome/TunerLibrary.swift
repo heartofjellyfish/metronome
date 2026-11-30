@@ -142,8 +142,7 @@ struct TunerLibrary: View {
                 .padding(5)
                 .insetPanel(p, radius: 15)
                 .onAppear {
-                    if TunerProfile.showsExtendedCatalog,
-                       let family = Self.additionalFamilies.first(where: { $0.quick.contains(selected) }) {
+                    if let family = Self.additionalFamilies.first(where: { $0.quick.contains(selected) }) {
                         proxy.scrollTo("family-" + family.id, anchor: .center)
                     } else if custom.contains(where: { $0.id == selected }) {
                         proxy.scrollTo("family-Custom tuning", anchor: .bottom)

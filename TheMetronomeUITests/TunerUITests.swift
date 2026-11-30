@@ -2138,9 +2138,9 @@ final class TunerUITests: XCTestCase {
             app.terminate()
         }
     }
-    func testReleasePickerShowsTheLaunchInstrumentsAndFallsBackFromAnExtendedProfile() {
+    func testReleasePickerShowsApprovedChineseInstrumentsAndFallsBackFromAnExtendedProfile() {
         let app = XCUIApplication()
-        app.launchArguments = ["--light", "--mode-tuner", "--tuner-instrument=Guzheng",
+        app.launchArguments = ["--light", "--mode-tuner", "--tuner-instrument=Sitar",
                                "--tuner-release-catalog", "--tuner-test-cents=0", "--tuner-test-silent",
                                "-AppleLanguages", "(en)"]
         app.launch()
@@ -2157,10 +2157,13 @@ final class TunerUITests: XCTestCase {
             XCTAssertTrue(list.buttons["tuner-profile-" + profile].exists, profile)
         }
         list.swipeUp()
-        for profile in ["Guzheng", "Erhu", "Flute", "B♭ clarinet", "Piano", "Timpani", "Sitar"] {
+        for profile in ["Guzheng", "Erhu", "Pipa", "Guqin", "Yangqin"] {
+            XCTAssertTrue(list.buttons["tuner-profile-" + profile].exists, profile)
+        }
+        for profile in ["Zhongruan", "Flute", "B♭ clarinet", "Piano", "Timpani", "Sitar"] {
             XCTAssertFalse(list.buttons["tuner-profile-" + profile].exists, profile)
         }
-        proof(app, "First release instrument list")
+        proof(app, "Release instrument list with Chinese instruments")
         list.buttons["tuner-profile-Mandolin"].tap()
         XCTAssertTrue(app.buttons["tuner-string-0"].waitForExistence(timeout: 5))
         app.buttons["tuner-instruments"].tap()
