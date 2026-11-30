@@ -29,7 +29,6 @@
 "Baritone sax" = "Saxo barítono";
 "Baritone ukulele" = "Ukelele barítono";
 "Bass" = "Bajo";
-"Bass bridge" = "Puente grave";
 "Bass clarinet" = "Clarinete bajo";
 "Bassoon" = "Fagot";
 "Bağlama" = "Bağlama";
@@ -171,7 +170,6 @@
 "Low register" = "Grave";
 "Lower octave" = "Octava inferior";
 "Lower pitch" = "Baja el tono";
-"Lower tenor bridge" = "Puente medio bajo";
 "Lyre" = "Lira";
 "Mandola" = "Mandola";
 "Mandolin" = "Mandolina";
@@ -276,10 +274,8 @@
 "Sympathetic strings" = "Cuerdas simpáticas";
 "Tap a note" = "Toca una nota con la mano";
 "Target note" = "Nota objetivo";
-"Tenor bridge" = "Puente medio";
 "Tenor sax" = "Saxo tenor";
 "Timpani" = "Timbales";
-"Treble bridge" = "Puente agudo";
 "Trombone" = "Trombón";
 "Tuba" = "Tuba";
 "Tune by ear or follow the dial." = "Afina de oído o con el dial.";
@@ -289,7 +285,6 @@
 "Tuning response" = "Respuesta del afinador";
 "Ukulele" = "Ukelele";
 "Ukulele · low G" = "Ukelele · sol grave";
-"Upper tenor bridge" = "Puente medio alto";
 "Use note" = "Elegir nota";
 "Vibraphone" = "Vibráfono";
 "Viola" = "Viola";
@@ -307,3 +302,19 @@
 "Zhengdiao" = "Zhengdiao";
 "Zhonghu" = "Zhonghu";
 "Zhongruan" = "Zhongruan";
+
+"Strike right of bridge" = "Toca a la derecha del puente";
+"Strike left of bridge" = "Toca a la izquierda del puente";
+"Note map" = "Mapa de notas";
+"Bridge %d" = "Puente %d";
+"Bridge left" = "I";
+"Bridge right" = "D";
+"String group" = "Grupo de cuerdas";
+"Strings disagree? Tune each pin with the wrench." = "¿Cuerdas desiguales? Ajusta cada clavija con la llave.";
+"Group slightly off? Fine-tune with the roller, if fitted." = "¿Grupo algo desafinado? Ajusta el rodillo, si lo tiene.";
+"Recheck the right side · %@" = "Comprueba el lado derecho · %@";
+"Recheck the left side · %@" = "Comprueba el lado izquierdo · %@";
+"Left side" = "Izquierda";
+"Right side" = "Derecha";
+"Full view" = "Vista completa";
+"Both sides in tune" = "Ambos lados afinados";

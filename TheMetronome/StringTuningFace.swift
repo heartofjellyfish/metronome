@@ -2,6 +2,10 @@ import SwiftUI
 
 enum TunerConsoleMetrics {
     static let width: CGFloat = 344
+    static let faceHeight: CGFloat = 702
+    static let readoutY: CGFloat = 174
+    static let readoutScale: CGFloat = 0.83
+    static let controlsY: CGFloat = 266
 }
 
 struct StringTuningFace<Layout: TunerHeadstockDrawing, TuningSelector: View>: View {
@@ -43,6 +47,7 @@ struct TunerStringDrawing {
     var relief = false
     var auditioning: Int? = nil
 
+    var completedBodyTint: Color? { allTuned ? confirmationColor : nil }
     var allTuned: Bool { stringCount > 0 && (0..<stringCount).allSatisfy(completed.contains) }
     var confirmationColor: Color { relief && !palette.dark ? Color(hex: 0x66762E) : palette.tuningGreen }
     var outline: Color { allTuned ? confirmationColor : palette.ink }
@@ -112,6 +117,7 @@ struct InstrumentNeedleFace<Artwork: View>: View {
     var readoutY: CGFloat = 222
     var showsTuningConsole = false
     var faceHeight: CGFloat = 637
+    var reliefStringStatus = false
     var auditionNote: ((Int, TunerReferenceAction) -> Void)? = nil
     var previewingNote = false
     @Environment(\.accessibilityDifferentiateWithoutColor) private var showDirection
@@ -172,11 +178,11 @@ struct InstrumentNeedleFace<Artwork: View>: View {
                     .lineLimit(1).minimumScaleFactor(0.75).frame(width: 328)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("tuner-current-string")
-                    .position(x: 180, y: 278)
+                    .position(x: 180, y: reliefStringStatus ? 211 : 278)
                 } else if previewingNote {
                     Label(tunerText("Reference tone"), systemImage: "speaker.wave.2")
                         .font(.system(size: 13, weight: .medium)).foregroundStyle(p.tunerReferenceInk)
-                        .position(x: 180, y: notation.hasTransposition ? 299 : 281)
+                        .position(x: 180, y: reliefStringStatus ? 212 : notation.hasTransposition ? 299 : 281)
                 } else if showDirection, let reading {
                     Text(tunerText(status) + " · " + reading.signedCents)
                         .font(InstrumentType.value(14)).monospacedDigit()

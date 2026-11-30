@@ -29,7 +29,6 @@
 "Baritone sax" = "上低音萨克斯";
 "Baritone ukulele" = "上低音尤克里里";
 "Bass" = "贝斯";
-"Bass bridge" = "低音码";
 "Bass clarinet" = "低音单簧管";
 "Bassoon" = "巴松管";
 "Bağlama" = "巴格拉马";
@@ -171,7 +170,6 @@
 "Low register" = "低音";
 "Lower octave" = "降低八度";
 "Lower pitch" = "调低";
-"Lower tenor bridge" = "下中音码";
 "Lyre" = "里拉琴";
 "Mandola" = "中音曼陀林";
 "Mandolin" = "曼陀林";
@@ -276,10 +274,8 @@
 "Sympathetic strings" = "共鸣弦";
 "Tap a note" = "轻敲一个音";
 "Target note" = "目标音";
-"Tenor bridge" = "中音码";
 "Tenor sax" = "次中音萨克斯";
 "Timpani" = "定音鼓";
-"Treble bridge" = "高音码";
 "Trombone" = "长号";
 "Tuba" = "大号";
 "Tune by ear or follow the dial." = "听参考音，或看表盘调音。";
@@ -289,7 +285,6 @@
 "Tuning response" = "指针响应";
 "Ukulele" = "尤克里里";
 "Ukulele · low G" = "尤克里里 · 低 G";
-"Upper tenor bridge" = "上中音码";
 "Use note" = "锁定音高";
 "Vibraphone" = "颤音琴";
 "Viola" = "中提琴";
@@ -307,3 +302,19 @@
 "Zhengdiao" = "正调";
 "Zhonghu" = "中胡";
 "Zhongruan" = "中阮";
+
+"Strike right of bridge" = "击码右侧";
+"Strike left of bridge" = "击码左侧";
+"Note map" = "音位图";
+"Bridge %d" = "第 %d 排码";
+"Bridge left" = "左";
+"Bridge right" = "右";
+"String group" = "弦组号";
+"Strings disagree? Tune each pin with the wrench." = "同组弦音高不齐，用扳手逐根调弦轴。";
+"Group slightly off? Fine-tune with the roller, if fitted." = "同组弦已齐、整组略偏，可用活动滚珠微调。";
+"Recheck the right side · %@" = "复测琴码右侧 · %@";
+"Recheck the left side · %@" = "复测琴码左侧 · %@";
+"Left side" = "左侧";
+"Right side" = "右侧";
+"Full view" = "全琴";
+"Both sides in tune" = "两侧均已调准";

@@ -863,23 +863,298 @@ final class TunerUITests: XCTestCase {
         app.launchArguments = ["--mode-tuner", "--light", "--tuner-instrument=Yangqin", "--tuner-test-cents=0",
                                "-AppleLanguages", "(en)"]
         app.launch()
-        let course = app.buttons["tuner-yangqin-course"]
+        let map = app.buttons["tuner-tuning"]
+        let course = app.descendants(matching: .any)["tuner-yangqin-course"].firstMatch
         let first = app.buttons["tuner-yangqin-wire-0"]
-        let second = app.buttons["tuner-yangqin-wire-1"]
-        XCTAssertTrue(first.waitForExistence(timeout: 5))
-        first.tap()
+        XCTAssertTrue(map.waitForExistence(timeout: 5))
+        XCTAssertFalse(first.exists)
+        let lowF = app.buttons["tuner-course-shortcut-50"]
+        XCTAssertTrue(lowF.isHittable)
+        proof(app, "Yangqin automatic tuning")
+        lowF.tap()
+        XCTAssertTrue(course.label.contains("Bridge 5"), course.label)
+        app.buttons["tuner-course-shortcut-51"].tap()
+        XCTAssertTrue(first.label.contains("G2"), first.label)
+        XCTAssertTrue(waitForValue(app.buttons["tuner-course-shortcut-51"], "In tune", timeout: 3))
+        let recheck = app.buttons["tuner-yangqin-recheck"]
+        XCTAssertTrue(app.staticTexts["Strings disagree? Tune each pin with the wrench."].exists)
+        XCTAssertTrue(app.staticTexts["Group slightly off? Fine-tune with the roller, if fitted."].exists)
+        XCTAssertFalse(recheck.exists)
+        proof(app, "402 numbered courses")
+        map.tap()
+        XCTAssertFalse(app.segmentedControls.firstMatch.exists)
+        XCTAssertEqual(app.buttons["tuner-yangqin-course-51"].value as? String, "In tune")
+        proof(app, "402 note map")
+        app.buttons["tuner-yangqin-course-16"].tap()
+        XCTAssertTrue(app.buttons["tuner-yangqin-side-right"].isSelected)
+        XCTAssertTrue(recheck.waitForExistence(timeout: 5))
+        XCTAssertEqual(recheck.label, "Recheck the left side · A♭4")
+        proof(app, "402 recheck left")
+        recheck.tap()
+        XCTAssertTrue(app.buttons["tuner-yangqin-side-left"].isSelected)
+        XCTAssertTrue(course.label.contains("Both sides in tune"))
+        XCTAssertFalse(recheck.exists)
+        map.tap()
+        XCTAssertTrue(app.buttons["tuner-yangqin-course-3"].isSelected)
+        XCTAssertEqual(app.buttons["tuner-yangqin-course-16"].value as? String, "In tune")
+        app.buttons["tuner-yangqin-auto"].tap()
+        XCTAssertFalse(first.exists)
+        map.tap()
+        app.buttons["tuner-yangqin-course-51"].tap()
         XCTAssertEqual(first.value as? String, "In tune")
-        XCTAssertNotEqual(second.value as? String, "In tune")
-        proof(app, "Yangqin first wire only")
-        second.tap()
-        XCTAssertEqual(first.value as? String, "In tune")
-        XCTAssertEqual(second.value as? String, "In tune")
-        course.tap()
-        let other = app.buttons["tuner-yangqin-course-0"]
-        XCTAssertTrue(other.waitForExistence(timeout: 5))
-        other.tap()
-        XCTAssertNotEqual(first.value as? String, "In tune")
-        XCTAssertTrue(app.buttons["tuner-yangqin-wire-3"].exists)
+    }
+
+    func testEveryYangqinMapPositionReturnsToItsOwnCourse() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--mode-tuner", "--tuner-instrument=Yangqin", "--tuner-test-silent",
+                               "--tuner-test-cents=0", "-AppleLanguages", "(en)"]
+        app.launch()
+        let map = app.buttons["tuner-tuning"]
+        map.tap()
+        for i in 0..<61 {
+            let item = app.buttons["tuner-yangqin-course-\(i)"]
+            let title = item.label.components(separatedBy: ", ").first!
+            if i == 0 { proof(app, "402 map") }
+            item.tap()
+            let reference = app.buttons["tuner-check-69"]
+            if reference.exists { reference.tap() }
+            let status = app.staticTexts["tuner-yangqin-course"]
+            let recheck = app.buttons["tuner-yangqin-recheck"]
+            let action = recheck.exists ? recheck : status
+            if status.exists { XCTAssertTrue(status.label.contains(title), "402 / \(i): " + status.label) }
+            XCTAssertTrue(app.buttons["tuner-course-shortcut-\(i)"].isHittable)
+            let shortcut = app.buttons["tuner-course-shortcut-\(i)"]
+            let wire = app.buttons["tuner-yangqin-wire-0"]
+            XCTAssertGreaterThan(action.frame.midY - shortcut.frame.maxY, 14)
+            XCTAssertLessThanOrEqual(action.frame.maxX, wire.frame.minX)
+            if i == 60 { proof(app, "402 last position") }
+            map.tap()
+            XCTAssertTrue(item.isSelected)
+        }
+        app.buttons["tuner-yangqin-auto"].tap()
+        for pitch in [69, 60, 62, 67, 72] {
+            map.tap()
+            app.buttons["Other note"].tap()
+            app.buttons["tuner-check-\(pitch)"].tap()
+            XCTAssertTrue(map.isHittable)
+        }
+    }
+
+    func testYangqinOtherNoteControls() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--mode-tuner", "--tuner-instrument=Yangqin", "--tuner-test-silent", "-AppleLanguages", "(en)"]
+        app.launch()
+        let map = app.buttons["tuner-tuning"]
+        func openOptions() {
+            map.tap()
+            app.buttons["Other note"].tap()
+        }
+        openOptions()
+        app.buttons["tuner-edit-custom"].tap()
+        app.buttons["tuner-edit-custom"].tap()
+        app.buttons["tuner-check-other"].tap()
+        let field = app.textFields["tuner-check-input"]
+        field.tap()
+        field.typeText("F3")
+        app.buttons["tuner-check-apply"].tap()
+        openOptions()
+        app.buttons["tuner-check-auto"].tap()
+        XCTAssertTrue(map.isHittable)
+    }
+
+    func testYangqinEveryBridgeHasItsOwnDetailInBothSkins() {
+        let app = XCUIApplication()
+        let positions = [(1, 1, "right"), (12, 2, "left"), (25, 2, "right"),
+                         (29, 3, "left"), (40, 4, "left"), (53, 5, "left")]
+        for (skin, theme) in [("flat", "--light"), ("sculpted", "--light"), ("sculpted", "--dark")] {
+            app.launchArguments = ["--mode-tuner", theme, "--tuner-instrument=Yangqin",
+                                   "--tuner-test-silent", "--tuner-test-cents=0",
+                                   "-appearance.controlSkin", skin, "-AppleLanguages", "(en)"]
+            app.launch()
+            let map = app.buttons["tuner-tuning"]
+            let full = app.buttons["tuner-yangqin-overview"]
+            let left = app.buttons["tuner-yangqin-side-left"]
+            let right = app.buttons["tuner-yangqin-side-right"]
+            let recheck = app.buttons["tuner-yangqin-recheck"]
+            XCTAssertTrue(map.waitForExistence(timeout: 5))
+            for (index, bridge, side) in positions {
+                XCTAssertFalse(full.exists)
+                map.tap()
+                app.buttons["tuner-yangqin-course-\(index)"].tap()
+                XCTAssertTrue(full.waitForExistence(timeout: 3))
+                let note = app.buttons["tuner-course-shortcut-\(index)"]
+                XCTAssertTrue(note.isHittable)
+                XCTAssertTrue(waitForValue(note, "In tune", timeout: 3))
+                if bridge == 2 {
+                    XCTAssertTrue(side == "left" ? left.isSelected : right.isSelected)
+                    XCTAssertTrue(side == "left" ? recheck.exists : app.staticTexts["tuner-yangqin-course"].label.contains("Both sides in tune"))
+                } else {
+                    let status = app.staticTexts["tuner-yangqin-course"]
+                    XCTAssertTrue(status.label.contains("Bridge \(bridge)"))
+                    XCTAssertTrue(status.label.contains("Strike \(side) of bridge"))
+                    XCTAssertFalse(left.exists)
+                    XCTAssertFalse(right.exists)
+                    XCTAssertFalse(recheck.exists)
+                }
+                proof(app, "402 \(skin) \(theme) bridge \(bridge) \(side)")
+                full.tap()
+                XCTAssertFalse(full.exists)
+            }
+            app.terminate()
+        }
+    }
+
+    func testYangqinBridgeTwoAcrossBothSkins() {
+        let app = XCUIApplication()
+        for (skin, theme) in [("flat", "--light"), ("sculpted", "--light"), ("sculpted", "--dark")] {
+            for cents in [0, -18, 18] {
+                // The dark Relief pass verifies the centered workflow and contrast.
+                if theme == "--dark", cents != 0 { continue }
+                let name = "\(skin) \(theme) \(cents)"
+                app.launchArguments = ["--mode-tuner", theme, "--tuner-instrument=Yangqin",
+                                       "--tuner-test-silent", "--tuner-test-cents=\(cents)",
+                                       "-appearance.controlSkin", skin, "-AppleLanguages", "(en)"]
+                app.launch()
+                let map = app.buttons["tuner-tuning"]
+                let overview = app.buttons["tuner-yangqin-overview"]
+                let left = app.buttons["tuner-yangqin-side-left"]
+                let right = app.buttons["tuner-yangqin-side-right"]
+                let recheck = app.buttons["tuner-yangqin-recheck"]
+                let leftNote = app.buttons["tuner-course-shortcut-12"]
+                let rightNote = app.buttons["tuner-course-shortcut-25"]
+                XCTAssertTrue(map.waitForExistence(timeout: 5))
+                XCTAssertFalse(overview.exists)
+                if cents == 0 { proof(app, name + " overview") }
+                map.tap()
+                app.buttons["tuner-yangqin-course-12"].tap()
+                XCTAssertTrue(left.isSelected)
+                XCTAssertTrue(right.isHittable)
+                let leftFrame = leftNote.frame
+                proof(app, name + " left")
+                if cents == 0 {
+                    XCTAssertEqual(leftNote.value as? String, "In tune")
+                    XCTAssertTrue(recheck.waitForExistence(timeout: 3))
+                    XCTAssertEqual(recheck.label, "Recheck the right side · A♭5")
+                    recheck.tap()
+                    XCTAssertEqual(rightNote.value as? String, "In tune")
+                    XCTAssertTrue(app.staticTexts["tuner-yangqin-course"].label.contains("Both sides in tune"))
+                } else {
+                    XCTAssertFalse(recheck.exists)
+                    XCTAssertNotEqual(leftNote.value as? String, "In tune")
+                    right.tap()
+                    XCTAssertNotEqual(rightNote.value as? String, "In tune")
+                }
+                XCTAssertTrue(right.isSelected)
+                XCTAssertEqual(rightNote.frame.midY, leftFrame.midY, accuracy: 1)
+                proof(app, name + " right")
+                left.tap()
+                XCTAssertTrue(left.isSelected)
+                XCTAssertEqual(leftNote.frame.midY, leftFrame.midY, accuracy: 1)
+                if cents == 0 { XCTAssertEqual(leftNote.value as? String, "In tune") }
+                overview.tap()
+                XCTAssertFalse(left.exists)
+                XCTAssertFalse(overview.exists)
+                app.terminate()
+            }
+        }
+    }
+
+    func testYangqinBridgeDetailWhileWaitingAndAfterReplay() {
+        let app = XCUIApplication()
+        for (skin, scenario) in [("flat", "flat"), ("sculpted", "sharp")] {
+            app.launchArguments = ["--mode-tuner", "--light", "--tuner-instrument=Yangqin", "--tuner-test-silent",
+                                   "-appearance.controlSkin", skin, "-AppleLanguages", "(en)"]
+            app.launch()
+            let map = app.buttons["tuner-tuning"]
+            let overview = app.buttons["tuner-yangqin-overview"]
+            let left = app.buttons["tuner-yangqin-side-left"]
+            let right = app.buttons["tuner-yangqin-side-right"]
+            let status = app.staticTexts["tuner-yangqin-course"]
+            let recheck = app.buttons["tuner-yangqin-recheck"]
+            XCTAssertTrue(map.waitForExistence(timeout: 5))
+            proof(app, skin + " waiting overview")
+            map.tap()
+            app.buttons["tuner-yangqin-course-12"].tap()
+            XCTAssertTrue(left.isSelected)
+            XCTAssertTrue(status.label.contains("Strike left of bridge"))
+            XCTAssertFalse(recheck.exists)
+            proof(app, skin + " waiting left")
+            right.tap()
+            XCTAssertTrue(right.isSelected)
+            XCTAssertTrue(status.label.contains("Strike right of bridge"))
+            proof(app, skin + " waiting right")
+            overview.tap()
+            XCTAssertFalse(right.exists)
+            app.terminate()
+
+            app.launchArguments += ["--tuner-test-cents=0", "--tuner-test-replay=\(scenario)"]
+            app.launch()
+            map.tap()
+            app.buttons["tuner-yangqin-course-12"].tap()
+            XCTAssertTrue(recheck.waitForExistence(timeout: 5))
+            let c = app.buttons["tuner-course-shortcut-12"]
+            XCTAssertEqual(c.value as? String, "In tune")
+            left.tap()
+            XCTAssertNotEqual(c.value as? String, "In tune")
+            XCTAssertFalse(recheck.exists)
+            proof(app, skin + " replay " + scenario)
+            left.tap()
+            XCTAssertTrue(waitForValue(c, "In tune", timeout: 3))
+            XCTAssertTrue(recheck.exists)
+            app.terminate()
+        }
+    }
+
+    func testYangqinBridgeReferenceDoesNotConfirmAnUnstruckNote() {
+        let app = XCUIApplication()
+        for skin in ["flat", "sculpted"] {
+            app.launchArguments = ["--mode-tuner", "--light", "--tuner-instrument=Yangqin",
+                                   "--tuner-test-silent", "-appearance.controlSkin", skin, "-AppleLanguages", "(en)"]
+            app.launch()
+            let map = app.buttons["tuner-tuning"]
+            XCTAssertTrue(map.waitForExistence(timeout: 5))
+            map.tap()
+            app.buttons["tuner-yangqin-course-12"].tap()
+            let tone = app.buttons["tuner-yangqin-wire-0"]
+            tone.tap()
+            XCTAssertEqual(tone.value as? String, "Reference tone")
+            proof(app, skin + " 402 reference")
+            XCTAssertTrue(app.buttons["tuner-yangqin-side-left"].isSelected)
+            XCTAssertNotEqual(app.buttons["tuner-course-shortcut-12"].value as? String, "In tune")
+            XCTAssertFalse(app.buttons["tuner-yangqin-recheck"].exists)
+            app.buttons["tuner-yangqin-side-right"].tap()
+            XCTAssertTrue(app.buttons["tuner-yangqin-side-right"].isSelected)
+            XCTAssertNotEqual(app.buttons["tuner-course-shortcut-25"].value as? String, "In tune")
+            app.terminate()
+        }
+    }
+
+    func testYangqinDarkReliefShowsWaitingAndConfirmedCourses() {
+        let app = XCUIApplication()
+        let positions = [(1, 1, "right"), (12, 2, "left"), (25, 2, "right"),
+                         (29, 3, "left"), (40, 4, "left"), (53, 5, "left")]
+        for tuned in [false, true] {
+            app.launchArguments = ["--mode-tuner", "--dark", "--tuner-instrument=Yangqin",
+                                   "--tuner-test-silent", "-appearance.controlSkin", "sculpted", "-AppleLanguages", "(en)"]
+            if tuned { app.launchArguments.append("--tuner-test-cents=0") }
+            app.launch()
+            let map = app.buttons["tuner-tuning"]
+            let full = app.buttons["tuner-yangqin-overview"]
+            XCTAssertTrue(map.waitForExistence(timeout: 5))
+            for (index, bridge, side) in positions {
+                XCTAssertFalse(full.exists)
+                map.tap()
+                app.buttons["tuner-yangqin-course-\(index)"].tap()
+                XCTAssertTrue(full.waitForExistence(timeout: 4))
+                let note = app.buttons["tuner-course-shortcut-\(index)"]
+                XCTAssertTrue(note.isHittable)
+                if tuned { XCTAssertTrue(waitForValue(note, "In tune", timeout: 3)) }
+                else { XCTAssertNotEqual(note.value as? String, "In tune") }
+                proof(app, "402 dark Relief bridge \(bridge) \(side) " + (tuned ? "tuned" : "idle"))
+                full.tap()
+            }
+            app.terminate()
+        }
     }
 
     func testChineseInstrumentsShareTheirOwnPickerRow() {

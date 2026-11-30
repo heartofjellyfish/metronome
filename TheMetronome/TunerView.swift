@@ -6,8 +6,10 @@ struct TunerInstrumentSelection: Equatable {
     let profile: TunerProfile
     let layout: TunerHeadstock?
 
+    var supportsYangqinRelief = false
+
     func usesSculptedConsole(_ skin: ControlSkin) -> Bool {
-        skin == .sculpted && layout?.supportsRelief == true
+        skin == .sculpted && (layout?.supportsRelief == true || supportsYangqinRelief)
     }
 }
 
@@ -55,7 +57,7 @@ struct TunerView: View {
     @AppStorage("tuner.confirmation") private var confirmation = true
     @State private var confirmedNote: Int?
     @State private var held: Int?
-    enum Panel: String, Identifiable { case library, tuning, wireNote; var id: Self { self } }
+    enum Panel: String, Identifiable { case library, tuning, yangqinMap; var id: Self { self } }
 
     private var custom: [TunerProfile] { (try? JSONDecoder().decode([TunerProfile].self, from: customData)) ?? [] }
     private var profile: TunerProfile {
@@ -80,9 +82,7 @@ struct TunerView: View {
     @State private var completed = Set<Int>()
     @AppStorage("tuner.stringListLayout") private var stringListLayout = TunerStringListLayout.grouped
     @State private var stringGroupIndex = 0
-    @State private var yangqinCourse = TunerYangqin.courses.firstIndex { $0.bridge == 4 } ?? 0
-    @State private var pendingYangqinWire: Int?
-    @AppStorage("tuner.yangqinCourseNotes") private var yangqinCourseNoteData = Data()
+    @State private var yangqinCourse: Int?
     private var savedTunings: [String: [Int]] {
         (try? JSONDecoder().decode([String: [Int]].self, from: savedTuningData)) ?? [:]
     }
@@ -96,20 +96,10 @@ struct TunerView: View {
     private var regionalHeadstock: TunerRegionalHeadstock? {
         TunerRegionalHeadstock.forInstrument(profile.instrumentName, stringCount: strings.count)
     }
-    private var showsYangqin: Bool {
-        profile.instrumentName == "Yangqin" && (!useCustom || strings.count == TunerYangqin.courses.count)
-    }
-    private var yangqinCourseNotes: [Int: Int] {
-        (try? JSONDecoder().decode([Int: Int].self, from: yangqinCourseNoteData)) ?? [:]
-    }
+    private var showsYangqin: Bool { profile.instrumentName == "Yangqin" && !useCustom }
+
     private var wireNotes: [Int] {
-        if showsYangqin {
-            let overrides = yangqinCourseNotes
-            return TunerYangqin.courses.enumerated().flatMap { index, course in
-                let pitch = useCustom ? strings[index] : overrides[index] ?? course.pitch ?? -1
-                return Array(repeating: pitch, count: course.wires.count)
-            }
-        }
+        if showsYangqin { return TunerYangqin.courses.map(\.pitch) }
         if let headstock { return headstock.physicalPitches(for: strings) }
         return regionalHeadstock?.physicalPitches(for: strings) ?? strings
     }
@@ -163,6 +153,7 @@ struct TunerView: View {
     }
     private var activeString: Int? {
         if let selectedString { return selectedString }
+        guard !showsYangqin else { return nil }
         guard let pitch = audio.reading?.note else { return nil }
         let notes = wireNotes
         let matches = notes.indices.filter { notes[$0] == pitch }
@@ -175,6 +166,7 @@ struct TunerView: View {
     }
 
     private func stringName(in groups: [TunerStringGroup]) -> String? {
+        if showsYangqin { return activeString.map { TunerYangqin.courses[$0].name } }
         if zither?.isKoto == true {
             return activeString.map { String(format: tunerText("String %d"), $0 + 1) }
                 ?? (audio.reading == nil ? nil : tunerText("Choose a string"))
@@ -189,7 +181,7 @@ struct TunerView: View {
     private var notation: TunerPitchNotation {
         TunerPitchNotation(writtenOffset: profile.writtenOffset, prefersWritten: written)
     }
-    private var instrumentSelection: TunerInstrumentSelection { .init(profile: profile, layout: headstock) }
+    private var instrumentSelection: TunerInstrumentSelection { .init(profile: profile, layout: headstock, supportsYangqinRelief: showsYangqin) }
     private var showsRelief: Bool { instrumentSelection.usesSculptedConsole(design) }
     private var stringDrawing: TunerStringDrawing {
         TunerStringDrawing(palette: p, liveState: audio.reading?.state, active: activeString,
@@ -251,11 +243,21 @@ struct TunerView: View {
                     InstrumentTuningDisplay(profile: profile, p: p, note: concertNote, reading: audio.reading,
                                             status: statusLabel, notation: notation,
                                             strings: strings, drawing: stringDrawing,
-                                            targetHeight: showsYangqin ? 44 : groups.isEmpty ? stringTargetHeight : selector.height,
-                                            showsYangqin: showsYangqin, stringName: stringName(in: groups),
+                                            targetHeight: showsYangqin ? 184 : groups.isEmpty ? stringTargetHeight : selector.height,
+                                            yangqin: showsYangqin ? TunerYangqin(selectedCourse: yangqinCourse) : nil,
+                                            chooseYangqinCourse: chooseYangqinCourse, stringName: stringName(in: groups),
                                             select: auditionString, auditionNote: strings.isEmpty ? auditionNote : nil,
-                                            previewingNote: audio.referenceTone != nil, openOptions: openTuning) {
-                        if showsYangqin { yangqinTargets }
+                                            previewingNote: audio.referenceTone != nil, openOptions: openTuning, console: { consoleControls }) {
+                        if showsYangqin {
+                            VStack(spacing: 0) {
+                                yangqinCourseStrip
+                                Spacer(minLength: 3)
+                                if let yangqinCourse {
+                                    yangqinTargets(for: yangqinCourse)
+                                    yangqinAdjustmentHint
+                                }
+                            }.frame(height: 184, alignment: .top)
+                        }
                         else if !groups.isEmpty { selector }
                         else if !strings.isEmpty { stringTargets }
                     }
@@ -298,7 +300,7 @@ struct TunerView: View {
             let notes = wireNotes
             let matches = notes.indices.filter { notes[$0] == reading.note }
             let index = selectedString.flatMap { matches.contains($0) ? $0 : nil }
-                ?? (matches.count == 1 ? matches.first : nil)
+                ?? (!showsYangqin && matches.count == 1 ? matches.first : nil)
             if reading.confirmedReplayDetuning {
                 if let index { completed.remove(index) }
                 return
@@ -311,7 +313,7 @@ struct TunerView: View {
             }
             // Equal pitches cannot disambiguate physical strings. Keep an explicit
             // target in that case until the player selects or releases it.
-            if index != nil, selectedString != nil, matches.count == 1 {
+            if !showsYangqin, index != nil, selectedString != nil, matches.count == 1 {
                 // Resume automatic targeting without discarding the centered reading.
                 selectedString = nil
                 held = nil
@@ -345,6 +347,11 @@ struct TunerView: View {
             if eligible, audio.ownsGraph(notification.object) { begin() }
         }
         .sheet(item: $sheet) { panel in
+            let fixedHeight: PresentationDetent? = switch panel {
+            case .library: .large
+            case .yangqinMap: .height(645)
+            default: nil
+            }
             ZStack {
                 InstrumentBody(p: p).ignoresSafeArea()
                 if panel == .library {
@@ -361,18 +368,25 @@ struct TunerView: View {
                             sheet = nil
                         }
                     } close: { sheet = nil }
+                } else if panel == .yangqinMap {
+                    TunerYangqinMap(p: p, selected: yangqinCourse, drawing: stringDrawing) { index in
+                        chooseYangqinCourse(index)
+                        if !model.playing { sheet = nil }
+                    } options: {
+                        openPitchOptions()
+                    } close: { sheet = nil }
                 } else {
                     tuningPanel
                 }
             }
             .foregroundStyle(p.ink)
-            .presentationDetents(panel == .library ? [.large] : [compactTuningDetent, .large],
-                                 selection: panel == .library ? .constant(.large) : $tuningDetent)
+            .presentationDetents(fixedHeight.map { [$0] } ?? [compactTuningDetent, .large],
+                                 selection: fixedHeight.map { .constant($0) } ?? $tuningDetent)
         }
     }
     private var tuningTitle: String {
+        if showsYangqin { return "402" }
         if useCustom { return tunerText("Custom tuning") }
-        if showsYangqin { return tunerText("Yangqin") + " · 410" }
         if !strings.isEmpty { return tunerText(profile.tuningName) }
         let instrument = tunerText(profile.instrumentName)
         return held.map { instrument + " · " + TunerPitch.label($0 + notation.primaryOffset, flats: true) }
@@ -547,72 +561,175 @@ struct TunerView: View {
         audio.audition(.init(note: pitch, wire: index, sustained: action == .hold))
     }
 
-    private var yangqinTargets: some View {
-        let course = TunerYangqin.courses[yangqinCourse]
+    private func chooseYangqinCourse(_ index: Int?) {
+        if index != yangqinCourse {
+            if audio.referenceTone != nil { audio.finishReference() }
+            selectedString = nil
+        }
+        yangqinCourse = index
+        if let index {
+            selectString(index, toggle: false)
+        } else {
+            releaseTarget()
+        }
+    }
+
+    private var yangqinCourseStrip: some View {
+        let courses = TunerYangqin.courses
+        let reference = yangqinCourse.map { courses[$0] } ?? courses.first { $0.bridge == 4 }!
+        let indices = courses.indices.filter {
+            courses[$0].bridge == reference.bridge && courses[$0].strikesRight == reference.strikesRight
+        }
+        let bridge = String(format: tunerText("Bridge %d"), reference.bridge + 1)
         let drawing = stringDrawing
-        let notes = wireNotes
-        return HStack(spacing: 10) {
-            Menu {
-                ForEach(TunerYangqin.courses.indices, id: \.self) { index in
-                    let item = TunerYangqin.courses[index]
-                    Button {
-                        releaseTarget()
-                        yangqinCourse = index
-                    } label: {
-                        let pitch = notes[item.wires.lowerBound]
-                        let label = item.name + (pitch >= 0 ? " · " + TunerPitch.label(pitch, flats: true) : "")
-                        if drawing.isConfirmed(item.wires) { Label(label, systemImage: "checkmark") }
-                        else { Text(label) }
+        let compactBank = indices.count == 3
+        return VStack(alignment: .leading, spacing: 0) {
+            if let index = yangqinCourse, let opposite = TunerYangqin.oppositeIndex(for: index) {
+                HStack(spacing: 8) {
+                    let left = reference.strikesRight ? opposite : index
+                    let right = reference.strikesRight ? index : opposite
+                    yangqinSide(tunerText("Left side"), index: left, selected: !reference.strikesRight)
+                    yangqinSide(tunerText("Right side"), index: right, selected: reference.strikesRight)
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                HStack(spacing: 12) {
+                    Button(action: openTuning) {
+                        HStack(spacing: 5) {
+                            Text(bridge)
+                            Image(systemName: "chevron.down").font(.caption2)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
-                    .accessibilityIdentifier("tuner-yangqin-course-\(index)")
+                    Spacer(minLength: 0)
+                    if yangqinCourse == nil {
+                        Text(tunerText("String group")).foregroundStyle(p.muted)
+                    } else {
+                        Button(tunerText("Full view")) { chooseYangqinCourse(nil) }
+                            .foregroundStyle(p.muted)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                            .accessibilityIdentifier("tuner-yangqin-overview")
+                    }
                 }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(course.name).font(InstrumentType.value(13)).lineLimit(1).minimumScaleFactor(0.78)
-                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .medium))
-                }
-                .frame(minHeight: 44)
+                .buttonStyle(.plain)
+                .font(.subheadline)
             }
-            .accessibilityIdentifier("tuner-yangqin-course")
-            Spacer(minLength: 0)
-            ForEach(Array(course.wires.enumerated()), id: \.offset) { offset, wire in
-                let pitch = notes[wire]
-                let done = completed.contains(wire)
-                Button { auditionString(wire, action: .tap) } label: {
-                    VStack(spacing: 3) {
-                        Text(pitch >= 0 ? TunerPitch.label(pitch, flats: true) : "—")
-                            .font(InstrumentType.value(15))
-                        HStack(spacing: 3) {
-                            Text(String(offset + 1)).font(.system(size: 10, weight: .medium, design: .monospaced))
-                            if done { Image(systemName: "checkmark").font(.system(size: 8, weight: .semibold)) }
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    HStack(spacing: compactBank ? 16 : 3) {
+                        ForEach(indices, id: \.self) { i in
+                            let pitch = courses[i].pitch
+                            let done = drawing.isConfirmed(courses[i].wires)
+                            Button { chooseYangqinCourse(i) } label: {
+                                VStack(spacing: 2) {
+                                    Text(String(courses[i].number)).font(.caption.monospacedDigit())
+                                    Text(TunerPitch.label(pitch, flats: true)).font(InstrumentType.value(16))
+                                        .foregroundStyle(done ? drawing.confirmationColor : p.ink)
+                                }.frame(minWidth: 45, minHeight: 46)
+                                .background(RoundedRectangle(cornerRadius: 7).fill(p.ink.opacity(i == yangqinCourse ? 0.12 : 0)))
+                                .modifier(YangqinCourseCheck(done: done, color: drawing.confirmationColor))
+                                .contentShape(Rectangle())
+                            }.buttonStyle(.plain).id(i)
+                            .accessibilityValue(done ? tunerText("In tune") : "")
+                            .accessibilityIdentifier("tuner-course-shortcut-\(i)")
                         }
                     }
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+                    .frame(minWidth: compactBank ? 340 : 0)
+                }.scrollIndicators(.hidden)
+                .onChange(of: yangqinCourse, initial: true) { _, index in
+                    if let first = index ?? indices.first { proxy.scrollTo(first, anchor: .center) }
                 }
-                .buttonStyle(TunerReferenceButtonStyle { auditionString(wire, action: $0 ? .hold : .release) })
-                .foregroundStyle(drawing.color(for: wire))
-                .accessibilityLabel(pitch >= 0 ? TunerPitch.label(pitch) + ", \(offset + 1)" : tunerText("Other note"))
-                .accessibilityValue(done ? tunerText("In tune") : "")
-                .accessibilityAddTraits(drawing.active == wire ? .isSelected : [])
-                .accessibilityIdentifier("tuner-yangqin-wire-\(offset)")
             }
         }
+    }
+
+    private func yangqinSide(_ title: String, index: Int, selected: Bool) -> some View {
+        Button { chooseYangqinCourse(index) } label: {
+            Text(title)
+                .font(.subheadline.weight(selected ? .semibold : .regular))
+                .foregroundStyle(selected ? p.ink : p.muted)
+                .frame(minWidth: 77, minHeight: 28)
+                .background { Capsule().fill(p.ink.opacity(selected ? 0.11 : 0)) }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("tuner-yangqin-side-" + (TunerYangqin.courses[index].strikesRight ? "right" : "left"))
+    }
+
+    private func yangqinTargets(for index: Int) -> some View {
+        let course = TunerYangqin.courses[index]
+        let drawing = stringDrawing
+        return HStack(spacing: 4) {
+            let opposite = TunerYangqin.oppositeIndex(for: index)
+            if completed.contains(index), let opposite, !completed.contains(opposite) {
+                let target = TunerYangqin.courses[opposite]
+                let format = target.strikesRight ? "Recheck the right side · %@" : "Recheck the left side · %@"
+                let title = String(format: tunerText(format), TunerPitch.label(target.pitch, flats: true))
+                Button { chooseYangqinCourse(opposite) } label: {
+                    HStack(spacing: 5) {
+                        Text(title)
+                        Image(systemName: "arrow.right").font(.caption.weight(.medium)).accessibilityHidden(true)
+                    }
+                    .foregroundStyle(drawing.confirmationColor)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .font(.subheadline.weight(.medium))
+                .accessibilityIdentifier("tuner-yangqin-recheck")
+            } else {
+                let bothChecked = completed.contains(index) && opposite.map(completed.contains) == true
+                Text(bothChecked ? tunerText("Both sides in tune") : course.strikeSide)
+                    .font(.subheadline)
+                    .foregroundStyle(bothChecked ? drawing.confirmationColor : p.muted)
+                    .accessibilityLabel(course.name + ", " + (bothChecked ? tunerText("Both sides in tune") : course.strikeSide))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
+                    .accessibilityIdentifier("tuner-yangqin-course")
+            }
+            Spacer(minLength: 0)
+            Button { auditionString(index, action: .tap) } label: {
+                Image(systemName: "speaker.wave.2")
+                    .font(InstrumentType.value(13))
+                    .frame(width: 54, height: 44)
+                    .overlay(alignment: .bottom) {
+                        if completed.contains(index) {
+                            Image(systemName: "checkmark").font(.system(size: 9, weight: .semibold))
+                        } else if drawing.active == index {
+                            Capsule().frame(width: 12, height: 1.5)
+                        }
+                    }
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(TunerReferenceButtonStyle { auditionString(index, action: $0 ? .hold : .release) })
+            .foregroundStyle(drawing.color(for: index))
+            .accessibilityLabel(TunerPitch.label(course.pitch, flats: true) + ", " + tunerText("Reference tone"))
+            .accessibilityValue(drawing.accessibilityValue(for: index))
+            .accessibilityAddTraits(drawing.active == index ? .isSelected : [])
+            .accessibilityIdentifier("tuner-yangqin-wire-0")
+        }
+    }
+
+    private var yangqinAdjustmentHint: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(tunerText("Strings disagree? Tune each pin with the wrench."))
+            Text(tunerText("Group slightly off? Fine-tune with the roller, if fitted."))
+        }
+        .font(.system(size: 11))
+        .foregroundStyle(p.muted)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func selectString(_ index: Int, refreshPreview: Bool = true, toggle: Bool = true) {
         let notes = wireNotes
         guard notes.indices.contains(index) else { return }
         focusStringGroup(for: index)
-        if showsYangqin, let course = TunerYangqin.courseIndex(of: index) {
-            yangqinCourse = course
-            if notes[index] < 0 {
-                pendingYangqinWire = index
-                tuningDetent = .large
-                sheet = .wireNote
-                return
-            }
-        }
+        if showsYangqin { yangqinCourse = index }
         if toggle, selectedString == index {
             releaseTarget(refreshPreview: refreshPreview)
             return
@@ -633,7 +750,11 @@ struct TunerView: View {
     }
 
     private func openTuning() {
-        pendingYangqinWire = nil
+        if showsYangqin { sheet = .yangqinMap }
+        else { openPitchOptions() }
+    }
+
+    private func openPitchOptions() {
         editingTuning = useCustom
         let saved = savedTunings[instrumentID]
         let notes = saved.flatMap { profile.strings.isEmpty || $0.count == strings.count ? $0 : nil } ?? strings
@@ -657,6 +778,7 @@ struct TunerView: View {
             checkGroupIndex = 0
             stringGroupIndex = 0
         }
+        yangqinCourse = nil
         profileID = choice.id
         useCustom = custom
         held = nil
@@ -699,7 +821,9 @@ struct TunerView: View {
         let customNotes = savedTunings[base.instrumentID]
         let usesCustom = remembered?.usesCustomTuning == true && customNotes?.isEmpty == false
             && (choice.strings.isEmpty || customNotes?.count == choice.strings.count)
-        applySelection(choice, custom: usesCustom)
+        // A saved 410 layout has one note per old course. Keep the data, but open the 402 map.
+        let isRetiredYangqinLayout = base.instrumentID == "Yangqin" && customNotes?.count == 47
+        applySelection(choice, custom: usesCustom && !isRetiredYangqinLayout)
         if let title = remembered?.noteGroup, let index = choice.checkGroups.firstIndex(where: { $0.title == title }) {
             checkGroupIndex = index
         }
@@ -716,21 +840,10 @@ struct TunerView: View {
     }
 
     private func chooseCheckNote(_ pitch: Int?) {
-        if sheet == .wireNote, let wire = pendingYangqinWire, let course = TunerYangqin.courseIndex(of: wire) {
-            pendingYangqinWire = nil
-            if let pitch {
-                var notes = yangqinCourseNotes
-                notes[course] = pitch
-                if let data = try? JSONEncoder().encode(notes) { yangqinCourseNoteData = data }
-                completed.subtract(TunerYangqin.courses[course].wires)
-                selectedString = wire
-                held = pitch
-            }
-            sheet = nil
-            return
-        }
         if useCustom { choose(profile, custom: false, dismiss: false) }
+        if showsYangqin { selectedString = nil; yangqinCourse = nil }
         held = pitch
+        if showsYangqin { syncTarget() }
         if !model.playing { sheet = nil }
     }
 
@@ -763,7 +876,7 @@ struct TunerView: View {
                             .foregroundStyle(p.ink.opacity(0.75))
                             .padding(.horizontal, 8)
                     }
-                    if profile.hasStringSetup && sheet != .wireNote {
+                    if profile.hasStringSetup {
                         Button {
                             if !editingTuning { tuningDetent = .large }
                             withAnimation(.easeInOut(duration: 0.18)) { editingTuning.toggle() }
@@ -881,7 +994,7 @@ struct TunerView: View {
         let chromatic = profile == .chromatic
         audio.reference = reference
         audio.response = chromatic ? .balanced : response
-        audio.targets = wireNotes.filter { $0 >= 0 }
+        audio.targets = showsYangqin && yangqinCourse == nil ? [] : wireNotes.filter { $0 >= 0 }
         audio.held = held
         audio.isChromatic = chromatic
         audio.chromaticRange = chromaticRange

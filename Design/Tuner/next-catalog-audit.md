@@ -12,7 +12,7 @@
 | 中国民乐 | `Pipa` · 琵琶 · pípá | Chinese instruments。A₂–D₃–E₃–A₃ 为默认，另有三种整体移调。保留 4–1 弦序，最下轴按正面遮挡。现有移调预设目前只按整体音高标注。 [教学定弦](https://www.easonmusicschool.com/how-to-tune-zhongruan-liuqin-and-pipa/) |
 | 中国民乐 | `Guzheng` · 古筝 · 古箏 · gǔzhēng | Chinese instruments。21 弦、D 大调五声音阶，另有 G／C／A／F。沿用远侧 21 弦到近侧 1 弦和 Far／Middle／Near／All。验收切换时定位、完成勾与对应弦轴一致。 [实物调音教学](https://yunyangmusic.com/pages/how-to-set-up-tune-your-guzheng) |
 | 中国民乐 | `Guqin` · 古琴 · gǔqín | Chinese instruments。七弦，正调默认 C₂–D₂–F₂–G₂–A₂–C₃–D₃，另有蕤宾调、慢角调。进入时显示实际目标音，比对每个调式的实琴定弦。 |
-| 中国民乐 | `Yangqin` · 扬琴 · 揚琴 · yángqín | Chinese instruments。410 型专页有 47 个物理弦组，其中 44 个有参考音、3 个由用户指定。普通预设数组为空，弦组与逐弦定位来自专用路径。需在另一把 410 上复核，402 型待独立映射。 [弦组实现](../../TheMetronome/TunerYangqin.swift) · [410 型实测论文](https://bioresources.cnr.ncsu.edu/wp-content/uploads/2025/12/BioRes_21_1_1084_Sinin_HJSM_Yangqin_Acoustic_Study_Chinese_Dulcimer_24951-1.pdf) |
+| 中国民乐 | `Yangqin` · 扬琴 · 揚琴 · yángqín | 402 专页按五排琴码组织 61 个击弦音位。第 2 码可换边及复测，第 1、3、4、5 码显示各自的击弦侧。全琴和局部可往返。预览 118 的深色 Relief 已在 iPhone 验收，音高状态由模拟输入触发。 [音位与弦路实现](../../TheMetronome/TunerYangqin.swift) · [402 音位图，第 22 页](https://cloud.hakka.gov.tw/Attachment/1/1122115534871.pdf) |
 | 中国民乐 | `Dizi` · 笛子 · 竹笛。另有 `Xiao`（箫／簫）、`Suona`（唢呐／嗩吶）、`Sheng`（笙） | World instruments。笛子复用合奏校音／长音。带接头的竹笛可粗调整体音高，再用吹奏校准。箫、唢呐走合奏校音，笙走音高检查。文化入口继续能找到。 [笛子教学](https://www.easonmusicschool.com/dizi-tuning/) |
 | 日本传统 | `Koto` · 箏 · こと · koto | Japanese instruments。13 弦，平調子默认第 1 与第 5 弦都为 D₄，独立点选和完成。另有低首弦、C 调、E 调和雲井調子。俯视图从远至近为 1–13，龙头向右，琴柱随预设示意移动，实物位置取决于张力。 [Suzuki 箏说明书](https://www.suzuki-music.co.jp/app/uploads/WK-1_2_3_manual.pdf) · [福田恭子的调弦教学](https://yasuko-fukuda.com/learning/koto-tuning/) |
 | 日本传统 | `Shamisen` · 三味線 · しゃみせん · samisen | Japanese instruments。本調子 C₃–F₃–C₄，另有二上り、三下り和对应的 D 调。参考津轻三味线实物正面，三根弦从粗到细接上、中、下轴，旋钮右、左、右。尺八 `Shakuhachi` 复用校音，沖縄三線为候选。 [实物琴头](https://itonejapan.com/cdn/shop/files/0018.jpg?v=1720849209&width=1445) · [日本艺术文化振兴会](https://www2.ntj.jac.go.jp/dglib/contents/learn/edc6/edc_new/html/231_hosozao_sp.html) |
@@ -78,7 +78,7 @@
 
 ## 中国民乐扩展 · 调弦专页
 
-以拿到乐器后、排练开始前要实际调整的部件为范围。第一批补齐民乐团常见声部，并把蒙古族、哈萨克族乐器纳入同一中国民乐入口，保留各自的名称和定弦传统。当前的二胡、琵琶、古筝、古琴、410 型扬琴和五种现代四弦阮继续保留。 [国家大剧院的民乐团声部介绍](https://www.chncpa.org/zxdtxlm/rdjjjhlm/rdjj_wx/202009/t20200930_221354.shtml) · [香港中乐团音域表](https://hkco.org/uploads/docs/682542ced6d771.pdf)
+以拿到乐器后、排练开始前要实际调整的部件为范围。第一批补齐民乐团常见声部，并把蒙古族、哈萨克族乐器纳入同一中国民乐入口，保留各自的名称和定弦传统。当前的二胡、琵琶、古筝、古琴、402 型扬琴和五种现代四弦阮继续保留。 [国家大剧院的民乐团声部介绍](https://www.chncpa.org/zxdtxlm/rdjjjhlm/rdjj_wx/202009/t20200930_221354.shtml) · [香港中乐团音域表](https://hkco.org/uploads/docs/682542ced6d771.pdf)
 
 | 这版新增 | 默认空弦（实音） | 演奏前的实际任务 |
 | --- | --- | --- |

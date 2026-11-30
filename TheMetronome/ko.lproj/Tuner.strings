@@ -29,7 +29,6 @@
 "Baritone sax" = "바리톤 색소폰";
 "Baritone ukulele" = "바리톤 우쿨렐레";
 "Bass" = "베이스";
-"Bass bridge" = "저음 브리지";
 "Bass clarinet" = "베이스 클라리넷";
 "Bassoon" = "바순";
 "Bağlama" = "바을라마";
@@ -171,7 +170,6 @@
 "Low register" = "저음역";
 "Lower octave" = "한 옥타브 낮추기";
 "Lower pitch" = "음을 낮추세요";
-"Lower tenor bridge" = "하중음 브리지";
 "Lyre" = "리라";
 "Mandola" = "만돌라";
 "Mandolin" = "만돌린";
@@ -276,10 +274,8 @@
 "Sympathetic strings" = "공명현";
 "Tap a note" = "한 음을 가볍게 두드리세요";
 "Target note" = "목표음";
-"Tenor bridge" = "중음 브리지";
 "Tenor sax" = "테너 색소폰";
 "Timpani" = "팀파니";
-"Treble bridge" = "고음 브리지";
 "Trombone" = "트롬본";
 "Tuba" = "튜바";
 "Tune by ear or follow the dial." = "기준음이나 다이얼로 조율하세요.";
@@ -289,7 +285,6 @@
 "Tuning response" = "튜너 반응";
 "Ukulele" = "우쿨렐레";
 "Ukulele · low G" = "우쿨렐레 · 낮은 G";
-"Upper tenor bridge" = "상중음 브리지";
 "Use note" = "이 음 사용";
 "Vibraphone" = "비브라폰";
 "Viola" = "비올라";
@@ -307,3 +302,19 @@
 "Zhengdiao" = "정조";
 "Zhonghu" = "중후";
 "Zhongruan" = "중완";
+
+"Strike right of bridge" = "괘 오른쪽을 치세요";
+"Strike left of bridge" = "괘 왼쪽을 치세요";
+"Note map" = "음 배치도";
+"Bridge %d" = "브리지 %d";
+"Bridge left" = "좌";
+"Bridge right" = "우";
+"String group" = "현 그룹";
+"Strings disagree? Tune each pin with the wrench." = "현끼리 음이 다르면 렌치로 각 조율 핀을 조정하세요.";
+"Group slightly off? Fine-tune with the roller, if fitted." = "현 그룹 전체가 조금 어긋나면 롤러가 있는 경우 미세 조정하세요.";
+"Recheck the right side · %@" = "오른쪽 다시 확인 · %@";
+"Recheck the left side · %@" = "왼쪽 다시 확인 · %@";
+"Left side" = "왼쪽";
+"Right side" = "오른쪽";
+"Full view" = "전체 보기";
+"Both sides in tune" = "양쪽 조율 완료";

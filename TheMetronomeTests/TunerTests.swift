@@ -13,10 +13,62 @@ final class TunerTests: XCTestCase {
         XCTAssertEqual(Set(rightKeys.map(\.x)).count, 1)
         XCTAssertEqual(leftKeys.map(\.y).sorted(), rightKeys.map(\.y).sorted())
         XCTAssertEqual(TunerRegionalHeadstock.arabicOud.wireRanges, [0..<1, 1..<3, 3..<5, 5..<7, 7..<9, 9..<11])
-        XCTAssertEqual(TunerYangqin.courses.count, 47)
-        XCTAssertEqual(TunerYangqin.courses.flatMap { Array($0.wires) }, Array(0..<134))
-        XCTAssertEqual(TunerYangqin.courses.filter { $0.pitch == nil }.count, 3)
         XCTAssertEqual(TunerSitar.cSharp.count, 20)
+    }
+
+    func test402MapKeepsBothSidesOfTheBridgeAndTheAddedBassNote() {
+        let map = TunerYangqin.courses
+        XCTAssertEqual(map.flatMap { Array($0.wires) }, Array(0..<61))
+        XCTAssertEqual(map.map(\.pitch).min(), 41)
+        XCTAssertEqual(map.map(\.pitch).max(), 93)
+        let sides = map.filter { $0.bridge == 1 && $0.number == 1 }
+        XCTAssertEqual(sides.map(\.pitch), [68, 61])
+        XCTAssertEqual(sides.map(\.strikesRight), [false, true])
+        XCTAssertEqual(sides.first?.y, sides.last?.y)
+        XCTAssertNotEqual(sides.first?.wires, sides.last?.wires)
+        let paired = map.indices.filter { TunerYangqin.oppositeIndex(for: $0) != nil }
+        XCTAssertEqual(paired.count, 26)
+        for index in paired {
+            let course = map[index]
+            let other = TunerYangqin.oppositeIndex(for: index).map { map[$0] }
+            XCTAssertEqual(other?.y, course.y)
+            XCTAssertNotEqual(other?.strikesRight, course.strikesRight)
+        }
+    }
+
+    func testYangqinBridgeDetailKeepsTheSameFrameAndTargetsOnBothSides() {
+        let bounds = CGRect(x: 12, y: 275, width: 336, height: 177)
+        let left = TunerYangqin(selectedCourse: 12)
+        let right = TunerYangqin(selectedCourse: 25)
+        XCTAssertTrue(left.showsBridgeDetail)
+        XCTAssertFalse(TunerYangqin(selectedCourse: nil).showsBridgeDetail)
+        XCTAssertEqual(left.frame(in: bounds), right.frame(in: bounds))
+        let frame = CGRect(origin: .zero, size: left.frame(in: bounds).size)
+        let y = frame.height * (0.12 + 3 * 0.126)
+        for detail in [left, right] {
+            XCTAssertEqual(detail.string(at: CGPoint(x: 100, y: y), in: frame), 12)
+            XCTAssertEqual(detail.string(at: CGPoint(x: 230, y: y), in: frame), 25)
+            XCTAssertNil(detail.string(at: CGPoint(x: 5, y: y), in: frame))
+        }
+    }
+
+    func testYangqinSingleSidedBanksFollowTheirOwnPlayingSegments() {
+        let bounds = CGRect(x: 0, y: 0, width: 336, height: 177)
+        // Each probe is near the middle of the selected speaking section.
+        let fixtures: [(index: Int, bridge: Int, fractionY: CGFloat, playingX: CGFloat, blankX: CGFloat)] = [
+            (1, 1, 0.538, 177, 62), (32, 3, 0.498, 108, 244),
+            (43, 4, 0.498, 108, 249), (53, 5, 0.498, 123, 277)
+        ]
+        for fixture in fixtures {
+            let diagram = TunerYangqin(selectedCourse: fixture.index)
+            XCTAssertEqual(diagram.selectedBridge, fixture.bridge)
+            XCTAssertNil(TunerYangqin.oppositeIndex(for: fixture.index))
+            let frame = CGRect(origin: .zero, size: diagram.frame(in: bounds).size)
+            XCTAssertLessThan(frame.height, bounds.height)
+            let y = frame.height * fixture.fractionY
+            XCTAssertEqual(diagram.string(at: CGPoint(x: fixture.playingX, y: y), in: frame), fixture.index)
+            XCTAssertNil(diagram.string(at: CGPoint(x: fixture.blankX, y: y), in: frame))
+        }
     }
 
     func testChangingToAUnisonStringWaitsForItsOwnAttack() {

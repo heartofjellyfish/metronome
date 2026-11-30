@@ -3,6 +3,8 @@ import SwiftUI
 /// Applies a common relief material to instrument paths in their own drawing coordinates.
 struct TunerArtworkRelief {
     let palette: InstrumentPalette
+    var darkWood = false
+    var outlinesFittings = true
 
     private var face: Gradient {
         Gradient(colors: palette.dark ? [Color(hex: 0x5A5B58), Color(hex: 0x171919)]
@@ -15,7 +17,24 @@ struct TunerArtworkRelief {
 
     private func fill(_ shape: Path, in context: GraphicsContext) {
         let bounds = shape.boundingRect
+        if darkWood {
+            // Light across the turned section, independent of which end is hidden in the pegbox.
+            let wood = Gradient(colors: [Color(hex: 0x69655F), Color(hex: 0x514E49), Color(hex: 0x383633)])
+            context.fill(shape, with: .linearGradient(wood,
+                startPoint: CGPoint(x: bounds.midX, y: bounds.minY),
+                endPoint: CGPoint(x: bounds.midX, y: bounds.maxY)))
+            return
+        }
         context.fill(shape, with: .linearGradient(face,
+                     startPoint: CGPoint(x: bounds.minX, y: bounds.minY),
+                     endPoint: CGPoint(x: bounds.maxX, y: bounds.maxY)))
+    }
+
+    private func applyTint(_ color: Color, to shape: Path, in context: GraphicsContext) {
+        let bounds = shape.boundingRect
+        let stops = Gradient(colors: [color.opacity(palette.dark ? 0.76 : 0.96),
+                                      color.opacity(palette.dark ? 0.54 : 0.85)])
+        context.fill(shape, with: .linearGradient(stops,
                      startPoint: CGPoint(x: bounds.minX, y: bounds.minY),
                      endPoint: CGPoint(x: bounds.maxX, y: bounds.maxY)))
     }
@@ -58,7 +77,7 @@ struct TunerArtworkRelief {
         return path
     }()
 
-    func raisedBody(_ shape: Path, in context: GraphicsContext) {
+    func raisedBody(_ shape: Path, in context: GraphicsContext, tint: Color? = nil) {
 
         let bounds = shape.boundingRect
         let sideWall = shape.applying(CGAffineTransform(translationX: 0, y: 1.35))
@@ -78,12 +97,15 @@ struct TunerArtworkRelief {
 
         if palette.dark {
             context.fill(shape, with: .linearGradient(
-                Gradient(colors: [Color(hex: 0x393937), Color(hex: 0x222322), Color(hex: 0x111212)]),
+                Gradient(colors: darkWood
+                    ? [Color(hex: 0x514E49), Color(hex: 0x3F3C38), Color(hex: 0x282725)]
+                    : [Color(hex: 0x393937), Color(hex: 0x222322), Color(hex: 0x111212)]),
                 startPoint: CGPoint(x: bounds.minX, y: bounds.minY),
                 endPoint: CGPoint(x: bounds.maxX, y: bounds.maxY)))
         } else {
             fill(shape, in: context)
         }
+        if let tint { applyTint(tint, to: shape, in: context) }
         var rim = context
         rim.clip(to: shape)
         if palette.dark {
@@ -124,7 +146,7 @@ struct TunerArtworkRelief {
                          style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
     }
 
-    func raised(_ shape: Path, in context: GraphicsContext, height: CGFloat = 1) {
+    func raised(_ shape: Path, in context: GraphicsContext, height: CGFloat = 1, tint: Color? = nil) {
         if !palette.dark, height >= 0.65 {
             context.drawLayer { layer in
                 layer.addFilter(.shadow(color: .black.opacity(0.20), radius: 3.3 * height,
@@ -137,7 +159,8 @@ struct TunerArtworkRelief {
                                     radius: 1.65 * height, x: height, y: 1.65 * height))
             fill(shape, in: layer)
         }
-        if !palette.dark {
+        if let tint { applyTint(tint, to: shape, in: context) }
+        if !palette.dark && outlinesFittings {
             context.stroke(shape, with: .color(edge.opacity(0.58)),
                            style: StrokeStyle(lineWidth: 0.72, lineCap: .round, lineJoin: .round))
         }

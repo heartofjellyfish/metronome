@@ -29,7 +29,6 @@
 "Baritone sax" = "バリトンサックス";
 "Baritone ukulele" = "バリトンウクレレ";
 "Bass" = "ベース";
-"Bass bridge" = "低音駒";
 "Bass clarinet" = "バスクラリネット";
 "Bassoon" = "ファゴット";
 "Bağlama" = "バーラマ";
@@ -171,7 +170,6 @@
 "Low register" = "低音域";
 "Lower octave" = "1オクターブ下げる";
 "Lower pitch" = "音を下げる";
-"Lower tenor bridge" = "下中音駒";
 "Lyre" = "リラ";
 "Mandola" = "マンドラ";
 "Mandolin" = "マンドリン";
@@ -276,10 +274,8 @@
 "Sympathetic strings" = "共鳴弦";
 "Tap a note" = "音を1つ軽くたたく";
 "Target note" = "目標音";
-"Tenor bridge" = "中音駒";
 "Tenor sax" = "テナーサックス";
 "Timpani" = "ティンパニ";
-"Treble bridge" = "高音駒";
 "Trombone" = "トロンボーン";
 "Tuba" = "チューバ";
 "Tune by ear or follow the dial." = "基準音またはメーターで調律。";
@@ -289,7 +285,6 @@
 "Tuning response" = "チューナーの反応";
 "Ukulele" = "ウクレレ";
 "Ukulele · low G" = "ウクレレ · Low G";
-"Upper tenor bridge" = "上中音駒";
 "Use note" = "この音を使う";
 "Vibraphone" = "ビブラフォン";
 "Viola" = "ビオラ";
@@ -307,3 +302,19 @@
 "Zhengdiao" = "正調";
 "Zhonghu" = "中胡";
 "Zhongruan" = "中阮";
+
+"Strike right of bridge" = "駒の右側を打つ";
+"Strike left of bridge" = "駒の左側を打つ";
+"Note map" = "音の配置";
+"Bridge %d" = "第%d駒列";
+"Bridge left" = "左";
+"Bridge right" = "右";
+"String group" = "弦群番号";
+"Strings disagree? Tune each pin with the wrench." = "弦ごとに音がずれる場合は、レンチで各ピンを調整。";
+"Group slightly off? Fine-tune with the roller, if fitted." = "弦群全体が少しずれる場合は、可動ローラーで微調整。";
+"Recheck the right side · %@" = "右側を再確認 · %@";
+"Recheck the left side · %@" = "左側を再確認 · %@";
+"Left side" = "左側";
+"Right side" = "右側";
+"Full view" = "全体表示";
+"Both sides in tune" = "両側の調律完了";

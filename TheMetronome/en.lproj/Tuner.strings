@@ -29,7 +29,6 @@
 "Baritone sax" = "Baritone sax";
 "Baritone ukulele" = "Baritone ukulele";
 "Bass" = "Bass";
-"Bass bridge" = "Bass bridge";
 "Bass clarinet" = "Bass clarinet";
 "Bassoon" = "Bassoon";
 "Bağlama" = "Bağlama";
@@ -171,7 +170,6 @@
 "Low register" = "Low register";
 "Lower octave" = "Lower octave";
 "Lower pitch" = "Lower pitch";
-"Lower tenor bridge" = "Lower tenor bridge";
 "Lyre" = "Lyre";
 "Mandola" = "Mandola";
 "Mandolin" = "Mandolin";
@@ -276,10 +274,8 @@
 "Sympathetic strings" = "Sympathetic strings";
 "Tap a note" = "Tap a note";
 "Target note" = "Target note";
-"Tenor bridge" = "Tenor bridge";
 "Tenor sax" = "Tenor sax";
 "Timpani" = "Timpani";
-"Treble bridge" = "Treble bridge";
 "Trombone" = "Trombone";
 "Tuba" = "Tuba";
 "Tune by ear or follow the dial." = "Tune by ear or follow the dial.";
@@ -289,7 +285,6 @@
 "Tuning response" = "Tuning response";
 "Ukulele" = "Ukulele";
 "Ukulele · low G" = "Ukulele · low G";
-"Upper tenor bridge" = "Upper tenor bridge";
 "Use note" = "Use note";
 "Vibraphone" = "Vibraphone";
 "Viola" = "Viola";
@@ -307,3 +302,19 @@
 "Zhengdiao" = "Zhengdiao";
 "Zhonghu" = "Zhonghu";
 "Zhongruan" = "Zhongruan";
+
+"Strike right of bridge" = "Strike right of bridge";
+"Strike left of bridge" = "Strike left of bridge";
+"Note map" = "Note map";
+"Bridge %d" = "Bridge %d";
+"Bridge left" = "L";
+"Bridge right" = "R";
+"String group" = "String group";
+"Strings disagree? Tune each pin with the wrench." = "Strings disagree? Tune each pin with the wrench.";
+"Group slightly off? Fine-tune with the roller, if fitted." = "Group slightly off? Fine-tune with the roller, if fitted.";
+"Recheck the right side · %@" = "Recheck the right side · %@";
+"Recheck the left side · %@" = "Recheck the left side · %@";
+"Left side" = "Left side";
+"Right side" = "Right side";
+"Full view" = "Full view";
+"Both sides in tune" = "Both sides in tune";
