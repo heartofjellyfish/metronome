@@ -2524,8 +2524,13 @@ final class PerformanceUITests: XCTestCase {
         tap("library-open-Long chart rehearsal")
         liveSongTitle.tap()
         let scroll = app.scrollViews.firstMatch
-        for title in ["Song name", "Metronome", "Chord chart", "Notes"] {
-            let heading = app.staticTexts["song-group-" + title]
+        let headings = [
+            app.staticTexts["song-group-Song name"],
+            b("song-details-setup"),
+            app.staticTexts["song-group-Chord chart"],
+            app.staticTexts["song-group-Notes"]
+        ]
+        for heading in headings {
             XCTAssertTrue(heading.isHittable)
             XCTAssertLessThanOrEqual(heading.frame.maxY, scroll.frame.maxY + 1)
         }
