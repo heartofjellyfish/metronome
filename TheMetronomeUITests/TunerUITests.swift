@@ -368,6 +368,44 @@ final class TunerUITests: XCTestCase {
         }
     }
 
+    func testChineseStringFacesShareGuitarSkinAndKeepControlsReachable() {
+        let app = XCUIApplication()
+        for skin in ["flat", "sculpted"] {
+            for instrument in ["Guitar", "Pipa", "Erhu", "Guzheng", "Zhongruan", "Liuqin", "Gaohu"] {
+                app.launchArguments = ["--mode-tuner", "--light", "--tuner-instrument=" + instrument,
+                                       "--tuner-test-cents=0", "--tuner-test-silent", "-AppleLanguages", "(en)",
+                                       "-appearance.controlSkin", skin]
+                app.launch()
+                let picker = app.buttons["tuner-instruments"]
+                let tuning = app.buttons["tuner-tuning"]
+                XCTAssertTrue(tuning.waitForExistence(timeout: 5))
+                XCTAssertTrue(picker.isHittable && tuning.isHittable)
+                XCTAssertEqual(app.buttons.matching(identifier: "tuner-instruments").count, 1)
+                if skin == "sculpted" {
+                    XCTAssertEqual(picker.frame.midY, tuning.frame.midY, accuracy: 1)
+                } else {
+                    XCTAssertLessThan(picker.frame.maxY, tuning.frame.minY)
+                }
+                if instrument == "Guzheng" { app.buttons["tuner-strings-group-low"].tap() }
+                let target = app.buttons[instrument == "Guzheng" ? "tuner-string-20" : "tuner-string-0"]
+                target.tap()
+                XCTAssertTrue(waitForValue(target, "In tune", timeout: 3))
+                proof(app, "Chinese styles " + skin + " " + instrument)
+                if instrument == "Guzheng" {
+                    app.buttons["tuner-strings-layout-all"].tap()
+                    XCTAssertEqual(target.value as? String, "In tune")
+                    proof(app, "Chinese styles " + skin + " Guzheng All")
+                }
+                tuning.tap()
+                let close = app.buttons["tuner-close-options"]
+                XCTAssertTrue(close.waitForExistence(timeout: 3))
+                close.tap()
+                XCTAssertTrue(target.isHittable)
+                app.terminate()
+            }
+        }
+    }
+
     func testPipaNotesFollowTheirPegsAndKeepTunedStrings() {
         let app = XCUIApplication()
         app.launchArguments = ["--light", "--mode-tuner", "--tuner-instrument=Pipa", "--tuner-test-cents=0",
@@ -395,6 +433,25 @@ final class TunerUITests: XCTestCase {
         XCTAssertTrue(strings.allSatisfy { $0.value as? String == "In tune" })
         XCTAssertTrue(app.buttons["tuner-tuning"].isHittable)
         proof(app, "Pipa note labels at the pegs and retained marks")
+    }
+
+    func testPipaTraditionalTuningsAtTheirPegs() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--mode-tuner", "--tuner-instrument=Pipa", "--tuner-test-silent", "-AppleLanguages", "(en)"]
+        app.launch()
+        let tuning = app.buttons["tuner-tuning"]
+        XCTAssertTrue(tuning.waitForExistence(timeout: 5))
+        for (id, notes) in [("Pipa · Chi diao", ["G2", "D3", "E3", "A3"]),
+                            ("Pipa · Bawang xiejia", ["A2", "B2", "E3", "A3"]),
+                            ("Pipa", ["A2", "D3", "E3", "A3"])] {
+            tuning.tap()
+            let row = app.buttons["tuning-" + id]
+            XCTAssertTrue(row.waitForExistence(timeout: 3))
+            row.tap()
+            for (index, note) in notes.enumerated() {
+                XCTAssertEqual(app.buttons["tuner-string-\(index)"].label, "\(4 - index), " + note)
+            }
+        }
     }
 
     func testChineseHeadstocksAndMorinKhuurAlternateTuning() {
@@ -434,6 +491,41 @@ final class TunerUITests: XCTestCase {
         }
     }
 
+    func testChineseAlternateTuningsUseTheRightPegsAndReopen() {
+        let app = XCUIApplication()
+        let cases: [(String, String, [String])] = [
+            ("Zhongruan", "Fifths", ["G2", "D3", "A3", "E4"]),
+            ("Daruan", "Fifths", ["C2", "G2", "D3", "A3"]),
+            ("Liuqin", "A–D–A–D", ["A3", "D4", "A4", "D5"]),
+            ("Erhu", "Erquan strings", ["G3", "D4"]),
+            ("Gaohu", "A4–E5", ["A4", "E5"]),
+            ("Zhonghu", "A3–E4", ["A3", "E4"]),
+            ("Dombra", "Shertpe fifths", ["D3", "A3"]),
+            ("Dombra", "Song accompaniment", ["C3", "F3"])
+        ]
+        for (instrument, tuning, pitches) in cases {
+            app.launchArguments = ["--light", "--mode-tuner", "--tuner-test-silent", "--tuner-instrument=" + instrument,
+                                   "-appearance.controlSkin", "sculpted", "-AppleLanguages", "(en)"]
+            app.launch()
+            let picker = app.buttons["tuner-tuning"]
+            XCTAssertTrue(picker.waitForExistence(timeout: 5))
+            picker.tap()
+            let option = app.buttons["tuning-" + instrument + " · " + tuning]
+            XCTAssertTrue(option.waitForExistence(timeout: 3), instrument)
+            option.tap()
+            for (index, pitch) in pitches.enumerated() {
+                let wire = app.buttons["tuner-string-" + String(index)]
+                XCTAssertTrue(wire.label.hasSuffix(", " + pitch), wire.label)
+            }
+            picker.tap()
+            XCTAssertTrue(option.isSelected)
+            XCTAssertTrue(app.buttons["tuner-edit-custom"].exists)
+            if tuning == "Erquan strings" || tuning == "Song accompaniment" { proof(app, instrument + " alternate tunings") }
+            app.buttons["tuning-" + instrument].tap()
+            app.terminate()
+        }
+    }
+
     func testRuanHeadstocksMatchTheirFourOpenStrings() {
         let app = XCUIApplication()
         let tunings = [
@@ -455,21 +547,19 @@ final class TunerUITests: XCTestCase {
             XCTAssertGreaterThan(strings[3].frame.midY, strings[2].frame.midY)
             XCTAssertTrue(app.buttons["tuner-tuning"].isHittable)
 
-            if instrument == "Zhongruan" {
-                proof(app, "Ruan - open strings")
-                for index in [0, 2, 1, 3] {
-                    XCTAssertTrue(strings[index].isHittable)
-                    strings[index].tap()
-                    XCTAssertEqual(strings[index].value as? String, "In tune")
-                    if index == 2 {
-                        XCTAssertEqual(strings[0].value as? String, "In tune")
-                        XCTAssertNotEqual(strings[1].value as? String, "In tune")
-                        proof(app, "Ruan - two confirmed strings")
-                    }
+            proof(app, instrument + " - open strings")
+            for index in [0, 2, 1, 3] {
+                XCTAssertTrue(strings[index].isHittable)
+                strings[index].tap()
+                XCTAssertEqual(strings[index].value as? String, "In tune")
+                if index == 2 {
+                    XCTAssertEqual(strings[0].value as? String, "In tune")
+                    XCTAssertNotEqual(strings[1].value as? String, "In tune")
+                    proof(app, instrument + " - two confirmed strings")
                 }
-                XCTAssertTrue(strings.allSatisfy { $0.value as? String == "In tune" })
-                proof(app, "Ruan - complete")
             }
+            XCTAssertTrue(strings.allSatisfy { $0.value as? String == "In tune" })
+            proof(app, instrument + " - complete")
             app.terminate()
         }
     }
@@ -667,6 +757,148 @@ final class TunerUITests: XCTestCase {
         XCTAssertEqual(seventh.label, "7, C5")
     }
 
+    func testGuqinAndGuzhengEveryOpenStringAndPreset() {
+        let app = XCUIApplication()
+        for (instrument, count) in [("Guqin", 7), ("Guzheng", 21)] {
+            app.launchArguments = ["--mode-tuner", "--tuner-instrument=" + instrument, "--tuner-test-cents=0",
+                                   "--tuner-test-silent", "-AppleLanguages", "(en)"]
+            app.launch()
+            if instrument == "Guzheng" {
+                for (offset, group) in ["high", "middle", "low"].enumerated() {
+                    app.buttons["tuner-strings-group-" + group].tap()
+                    for index in (offset * 7)..<(offset * 7 + 7) {
+                        app.buttons["tuner-string-" + String(index)].tap()
+                    }
+                }
+                app.buttons["tuner-strings-layout-all"].tap()
+            }
+            for index in 0..<count {
+                let button = app.buttons["tuner-string-" + String(index)]
+                button.tap()
+                XCTAssertEqual(button.value as? String, "In tune")
+            }
+            let menu = app.buttons["tuner-tuning"]
+            menu.tap()
+            let presets = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "tuning-" + instrument))
+                .allElementsBoundByIndex.map(\.identifier)
+            XCTAssertEqual(presets.count, 5)
+            for id in presets {
+                app.buttons[id].tap()
+                XCTAssertTrue(app.buttons["tuner-string-0"].isHittable)
+                menu.tap()
+                XCTAssertTrue(app.buttons[id].isSelected)
+            }
+            app.buttons["tuner-close-options"].tap()
+            if instrument == "Guzheng" { app.buttons["tuner-strings-group-low"].tap() }
+            app.terminate()
+        }
+    }
+
+    func testGuqinRetunesOnlyTheNamedStringsInBothSkins() {
+        let app = XCUIApplication()
+        for skin in ["flat", "sculpted"] {
+            app.launchArguments = ["--mode-tuner", skin == "flat" ? "--light" : "--dark",
+                                   "--tuner-instrument=Guqin", "--tuner-test-cents=0", "--tuner-test-silent",
+                                   "-appearance.controlSkin", skin, "-AppleLanguages", "(en)"]
+            app.launch()
+            let picker = app.buttons["tuner-instruments"]
+            let tuning = app.buttons["tuner-tuning"]
+            XCTAssertTrue(tuning.waitForExistence(timeout: 5))
+            if skin == "sculpted" { XCTAssertEqual(picker.frame.midY, tuning.frame.midY, accuracy: 1) }
+            let strings = (0..<7).map { app.buttons["tuner-string-" + String($0)] }
+            for wire in strings {
+                wire.tap()
+                XCTAssertTrue(waitForValue(wire, "In tune", timeout: 3))
+            }
+            proof(app, "Guqin " + skin + " seven open strings confirmed")
+            tuning.tap()
+            let ruibin = app.buttons["tuning-Guqin · Ruibin diao"]
+            XCTAssertTrue(ruibin.label.contains("String 5 · A → B♭"), ruibin.label)
+            ruibin.tap()
+            XCTAssertEqual(strings[4].label, "5, B♭2")
+            for index in strings.indices {
+                XCTAssertEqual(strings[index].value as? String == "In tune", index != 4)
+            }
+            tuning.tap()
+            let qiliang = app.buttons["tuning-Guqin · Qiliang diao"]
+            XCTAssertTrue(qiliang.label.contains("String 2 · D → E♭"), qiliang.label)
+            qiliang.tap()
+            XCTAssertEqual(strings[1].label, "2, E♭2")
+            XCTAssertEqual(strings[0].value as? String, "In tune")
+            XCTAssertNotEqual(strings[1].value as? String, "In tune")
+            strings[1].tap()
+            XCTAssertTrue(waitForValue(strings[1], "In tune", timeout: 3))
+            proof(app, "Guqin " + skin + " retuned")
+            app.terminate()
+        }
+    }
+
+    func testGuzhengSwitchPreservesOnlyUnchangedStrings() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--light", "--mode-tuner", "--tuner-instrument=Guzheng",
+                               "--tuner-test-cents=0", "--tuner-test-silent", "-AppleLanguages", "(en)"]
+        app.launch()
+        app.buttons["tuner-strings-layout-all"].tap()
+        let unchanged = app.buttons["tuner-string-1"]
+        let shifted = app.buttons["tuner-string-3"]
+        for string in [unchanged, shifted] {
+            string.tap()
+            XCTAssertTrue(waitForValue(string, "In tune", timeout: 3))
+        }
+        app.buttons["tuner-tuning"].tap()
+        let g = app.buttons["tuning-Guzheng · G major pentatonic"]
+        XCTAssertTrue(g.label.contains("Strings 4, 9, 14, 19 · F♯ → G"), g.label)
+        proof(app, "Guzheng retuning from D")
+        g.tap()
+        XCTAssertEqual(unchanged.value as? String, "In tune")
+        XCTAssertNotEqual(shifted.value as? String, "In tune")
+        app.buttons["tuner-tuning"].tap()
+        let d = app.buttons["tuning-Guzheng"]
+        XCTAssertTrue(d.label.contains("Strings 4, 9, 14, 19 · G → F♯"), d.label)
+        d.tap()
+        XCTAssertEqual(unchanged.value as? String, "In tune")
+        XCTAssertNotEqual(shifted.value as? String, "In tune")
+        proof(app, "Guzheng marks after round trip")
+    }
+
+    func testGuzhengEditingCurrentCustomTuningComparesPreviousTargets() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--light", "--mode-tuner", "--tuner-instrument=Guzheng",
+                               "--tuner-test-cents=0", "--tuner-test-silent", "-AppleLanguages", "(en)"]
+        app.launch()
+        app.buttons["tuner-strings-layout-all"].tap()
+        let unchanged = app.buttons["tuner-string-15"]
+        let last = app.buttons["tuner-string-20"]
+        let picker = app.buttons["tuner-tuning"]
+        picker.tap()
+        app.buttons["tuner-edit-custom"].tap()
+        let notes = app.textFields["tuner-custom-notes"]
+        let custom = "D6 B5 A5 F#5 E5 D5 B4 A4 F#4 E4 D4 B3 A3 F#3 E3 D3 B2 A2 F#2 E2 "
+        func save(_ finalNote: String) {
+            notes.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
+            notes.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+            notes.typeText(custom + finalNote)
+            XCTAssertEqual(notes.value as? String, custom + finalNote)
+            let save = app.buttons["Save"]
+            XCTAssertTrue(save.isEnabled && save.isHittable)
+            save.tap()
+            XCTAssertTrue(picker.waitForExistence(timeout: 3))
+            XCTAssertFalse(notes.exists)
+            XCTAssertEqual(picker.label, "Custom tuning")
+        }
+        save("C2")
+        for string in [unchanged, last] {
+            string.tap()
+            XCTAssertTrue(waitForValue(string, "In tune", timeout: 3))
+        }
+        picker.tap()
+        save("D2")
+        XCTAssertEqual(last.label, "21, D2")
+        XCTAssertEqual(unchanged.value as? String, "In tune")
+        XCTAssertNotEqual(last.value as? String, "In tune")
+    }
+
     func testKotoUnisonStringsAreIndependentTargets() {
         let app = XCUIApplication()
         app.launchArguments = ["--light", "--mode-tuner", "--tuner-instrument=Koto", "--tuner-test-cents=0",
@@ -789,7 +1021,8 @@ final class TunerUITests: XCTestCase {
         let pixels = try XCTUnwrap(context.data?.assumingMemoryBound(to: UInt8.self))
         return stride(from: 0, to: crop.width * crop.height * 4, by: 4).reduce(into: 0) { count, offset in
             let green = Int(pixels[offset + 1])
-            if green >= Int(pixels[offset]) + 18 && green >= Int(pixels[offset + 2]) + 9 { count += 1 }
+            // The warm relief skin confirms with olive (#66762E); flat uses a cooler green.
+            if green >= Int(pixels[offset]) + 10 && green >= Int(pixels[offset + 2]) + 12 { count += 1 }
         }
     }
 
@@ -1905,9 +2138,9 @@ final class TunerUITests: XCTestCase {
             app.terminate()
         }
     }
-    func testReleasePickerShowsTheLaunchInstrumentsAndFallsBackFromAnExtendedProfile() {
+    func testReleasePickerShowsApprovedChineseInstrumentsAndFallsBackFromAnExtendedProfile() {
         let app = XCUIApplication()
-        app.launchArguments = ["--light", "--mode-tuner", "--tuner-instrument=Guzheng",
+        app.launchArguments = ["--light", "--mode-tuner", "--tuner-instrument=Sitar",
                                "--tuner-release-catalog", "--tuner-test-cents=0", "--tuner-test-silent",
                                "-AppleLanguages", "(en)"]
         app.launch()
@@ -1924,10 +2157,13 @@ final class TunerUITests: XCTestCase {
             XCTAssertTrue(list.buttons["tuner-profile-" + profile].exists, profile)
         }
         list.swipeUp()
-        for profile in ["Guzheng", "Erhu", "Flute", "B♭ clarinet", "Piano", "Timpani", "Sitar"] {
+        for profile in ["Guzheng", "Erhu", "Pipa", "Guqin", "Yangqin"] {
+            XCTAssertTrue(list.buttons["tuner-profile-" + profile].exists, profile)
+        }
+        for profile in ["Zhongruan", "Flute", "B♭ clarinet", "Piano", "Timpani", "Sitar"] {
             XCTAssertFalse(list.buttons["tuner-profile-" + profile].exists, profile)
         }
-        proof(app, "First release instrument list")
+        proof(app, "Release instrument list with Chinese instruments")
         list.buttons["tuner-profile-Mandolin"].tap()
         XCTAssertTrue(app.buttons["tuner-string-0"].waitForExistence(timeout: 5))
         app.buttons["tuner-instruments"].tap()

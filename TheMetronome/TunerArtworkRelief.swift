@@ -134,14 +134,16 @@ struct TunerArtworkRelief {
             layer.addFilter(.shadow(color: .black.opacity(0.38), radius: 1.65, x: 0, y: 1.4))
             layer.fill(sideWall, with: .color(Color(hex: palette.dark ? 0x191C1D : 0xAA9F8E)))
         }
+        let top: UInt32 = darkWood ? 0x6C675F : palette.dark ? 0x757B7B : 0xF2EBDD
+        let bottom: UInt32 = darkWood ? 0x4C4942 : palette.dark ? 0x373C3D : 0xDAD1C2
         context.fill(shape, with: .linearGradient(
-            Gradient(colors: [Color(hex: palette.dark ? 0x757B7B : 0xF2EBDD), Color(hex: palette.dark ? 0x373C3D : 0xDAD1C2)]),
+            Gradient(colors: [Color(hex: top), Color(hex: bottom)]),
             startPoint: upper, endPoint: lower
         ))
         var edgeLight = context
         edgeLight.clip(to: shape)
         edgeLight.stroke(shape.applying(CGAffineTransform(translationX: 0, y: 0.55)),
-                         with: .linearGradient(Gradient(colors: [.white.opacity(palette.dark ? 0.54 : 0.94), .clear]),
+                         with: .linearGradient(Gradient(colors: [.white.opacity(darkWood ? 0.19 : palette.dark ? 0.54 : 0.94), .clear]),
                                                startPoint: upper, endPoint: lower),
                          style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
     }

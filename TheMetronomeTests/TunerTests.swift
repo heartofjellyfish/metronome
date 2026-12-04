@@ -462,6 +462,23 @@ final class TunerTests: XCTestCase {
         XCTAssertEqual(detunedFrames, [35])
     }
 
+    func testGaohuBowReleaseKeepsTheOuterStringAndAcceptsARealChange() {
+        var tracker = TunerTracker()
+        tracker.confirmsStringChanges = true
+        func read(_ note: Int?, _ time: Double) -> TunerReading? {
+            tracker.read(hz: note.map { TunerPitch.frequency($0, reference: 440) },
+                         reference: 440, targets: [67, 74], held: nil, time: time,
+                         guardsPluckHarmonics: false)
+        }
+        XCTAssertEqual(read(74, 0)?.note, 74)
+        XCTAssertEqual(read(67, 0.021)?.isFresh, false)
+        _ = read(nil, 0.042)
+        XCTAssertEqual(read(67, 0.064)?.note, 74)
+        XCTAssertEqual(read(67, 0.085)?.note, 67)
+        XCTAssertEqual(read(74, 0.106)?.note, 67)
+        XCTAssertEqual(read(74, 0.128)?.note, 74)
+    }
+
     func testQuietRebowUsesDeviceCadenceAndKeepsOtherStringsComplete() {
         for detuning in [-23.0, 23.0] {
             var tracker = TunerTracker()
@@ -1387,16 +1404,16 @@ final class TunerTests: XCTestCase {
         XCTAssertEqual(tracker.read(hz: 55, reference: 440, targets: [28, 33, 38, 43], held: 33, time: 0)?.note, 33)
     }
 
-    func testReleaseCatalogIncludesAllLaunchPresetsAndOnlyLaunchInstruments() {
+    func testReleaseCatalogIncludesAllSupportedPresetsAndOnlyApprovedInstruments() {
         let expected: Set<String> = [
             "Guitar", "7-string guitar", "12-string guitar", "Bass", "5-string bass", "6-string bass",
             "Ukulele", "Baritone ukulele", "Violin", "Viola", "Cello", "Double bass",
-            "5-string banjo", "Mandolin"
+            "5-string banjo", "Mandolin", "Guzheng", "Erhu", "Pipa", "Guqin", "Yangqin"
         ]
         let release = TunerProfile.releaseCatalog
         XCTAssertEqual(Set(release.filter { $0.id == $0.instrumentID }.map(\.id)), expected)
         XCTAssertEqual(Set(release.map(\.instrumentID)), expected)
-        XCTAssertTrue(release.allSatisfy { !$0.strings.isEmpty })
+        XCTAssertTrue(release.allSatisfy { $0.instrumentID == "Yangqin" || !$0.strings.isEmpty })
         for id in expected {
             XCTAssertEqual(release.filter { $0.instrumentID == id }, TunerProfile.catalog.filter { $0.instrumentID == id })
         }
@@ -1462,6 +1479,7 @@ final class TunerTests: XCTestCase {
             let row = CGFloat(index)
             XCTAssertEqual(diagram.string(at: CGPoint(x: 19, y: 55.5 + 5.8 * row), in: frame), index)
             XCTAssertEqual(diagram.string(at: CGPoint(x: 260.5, y: 49.5 + 8 * row), in: frame), index)
+            XCTAssertEqual(diagram.string(at: CGPoint(x: 518, y: 43.5 + 10.2 * row), in: frame), index)
         }
     }
 

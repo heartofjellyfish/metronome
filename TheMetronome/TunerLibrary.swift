@@ -12,8 +12,12 @@ struct TunerInstrumentIcon: View {
                 Image(systemName: "circle.dotted").font(.system(size: 25))
             } else if profile.instrumentName == "Guzheng" {
                 TunerGuzhengArtwork.pickerIcon(p, selected: selected)
-            } else if TunerRuanHeadstock.forInstrument(profile.instrumentID) != nil {
-                TunerRuanHeadstock.pickerIcon(p, selected: selected)
+            } else if profile.instrumentID == "Guqin" {
+                TunerZither.guqinPickerIcon(p, selected: selected)
+            } else if profile.instrumentID == "Erhu" {
+                TunerRegionalHeadstock.erhuPickerIcon(p, selected: selected)
+            } else if let ruan = TunerRuanHeadstock.forInstrument(profile.instrumentID) {
+                ruan.pickerIcon(p, selected: selected)
             } else if let headstock = TunerChineseHeadstock.forInstrument(profile.instrumentID, stringCount: profile.strings.count) {
                 headstock.pickerIcon(p, selected: selected)
             } else if profile.family == TunerProfile.middleEasternFamily,
@@ -138,8 +142,7 @@ struct TunerLibrary: View {
                 .padding(5)
                 .insetPanel(p, radius: 15)
                 .onAppear {
-                    if TunerProfile.showsExtendedCatalog,
-                       let family = Self.additionalFamilies.first(where: { $0.quick.contains(selected) }) {
+                    if let family = Self.additionalFamilies.first(where: { $0.quick.contains(selected) }) {
                         proxy.scrollTo("family-" + family.id, anchor: .center)
                     } else if custom.contains(where: { $0.id == selected }) {
                         proxy.scrollTo("family-Custom tuning", anchor: .bottom)

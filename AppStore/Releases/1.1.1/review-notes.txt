@@ -1,0 +1,6 @@
+MusicThings 1.1.1 (205) adds Chinese instrument tuning to an existing metronome and tuner app. The app works without an account. Microphone access is requested when opening Tuner, and pitch is processed on the device.
+
+1. Open the mode menu at top left and choose Tuner. Allow microphone access to check a note, or use the reference sound through the instrument tuning controls.
+2. Open Instruments and choose Guitar. Standard tuning is available from the tuning control. Play an open string to see pitch direction and a confirmation when it settles.
+3. Open Instruments and scroll to Chinese instruments. Select Guzheng, Erhu, Pipa, Guqin, or Yangqin. The Guzheng page has Far, Middle, Near, and All views. Yangqin shows model 402 and a note map organized by bridge and playing side.
+4. Use the top-left mode menu to return to Metronome. Tap Play to hear the tempo. The main tempo controls can be used offline.

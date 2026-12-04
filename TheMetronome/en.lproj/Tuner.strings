@@ -220,6 +220,8 @@
 "Pause click to tune" = "Pause click to tune";
 "Piano" = "Piano";
 "Piccolo" = "Piccolo";
+"Chi diao" = "Chi diao";
+"Bawang xiejia" = "Bawang xiejia";
 "Pipa" = "Pipa";
 "Pitch checks" = "Pitch checks";
 "Pitched percussion" = "Pitched percussion";
@@ -318,3 +320,10 @@
 "Right side" = "Right side";
 "Full view" = "Full view";
 "Both sides in tune" = "Both sides in tune";
+
+"Erquan strings" = "Erquan strings";
+"Shertpe fifths" = "Shertpe fifths";
+"Song accompaniment" = "Song accompaniment";
+
+"Strike right of bridge" = "Strike right of bridge";
+"Strike left of bridge" = "Strike left of bridge";

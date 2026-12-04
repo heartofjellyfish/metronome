@@ -87,7 +87,8 @@ struct TunerProfile: Identifiable, Equatable, Codable {
     static let releaseInstrumentIDs: Set<String> = [
         "Guitar", "7-string guitar", "12-string guitar",
         "Bass", "5-string bass", "6-string bass", "Ukulele", "Baritone ukulele",
-        "Violin", "Viola", "Cello", "Double bass", "5-string banjo", "Mandolin"
+        "Violin", "Viola", "Cello", "Double bass", "5-string banjo", "Mandolin",
+        "Guzheng", "Erhu", "Pipa", "Guqin", "Yangqin"
     ]
 
     static let releaseCatalog = catalog.filter { releaseInstrumentIDs.contains($0.instrumentID) }
@@ -131,7 +132,7 @@ extension TunerProfile {
     var instrumentName: String { presetInstrument ?? title }
     var instrumentID: String { family == "Custom tuning" ? id : instrumentName }
     var isHuqin: Bool { ["Erhu", "Gaohu", "Zhonghu"].contains(instrumentID) }
-    var prefersFlatStringNotes: Bool { ["Morin khuur", "Koto", "Shamisen"].contains(instrumentID) }
+    var prefersFlatStringNotes: Bool { ["Morin khuur", "Koto", "Shamisen", "Guqin"].contains(instrumentID) }
 
     func playingPrompt(hasStrings: Bool) -> String {
         if hasStrings {

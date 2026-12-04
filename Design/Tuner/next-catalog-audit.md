@@ -9,7 +9,7 @@
 | 地区 | 现有 ID 与拟加检索词 | 当前调弦入口与下一版验收 |
 | --- | --- | --- |
 | 中国民乐 | `Erhu` · 二胡 · èrhú | Chinese instruments。D₄–A₄，另有半音升降和全音降。核对内外弦与各自琴轴，分别试空弦弓奏和拨奏。 |
-| 中国民乐 | `Pipa` · 琵琶 · pípá | Chinese instruments。A₂–D₃–E₃–A₃ 为默认，另有三种整体移调。保留 4–1 弦序，最下轴按正面遮挡。现有移调预设目前只按整体音高标注。 [教学定弦](https://www.easonmusicschool.com/how-to-tune-zhongruan-liuqin-and-pipa/) |
+| 中国民乐 | `Pipa` · 琵琶 · pípá | Chinese instruments。A₂–D₃–E₃–A₃ 为默认，另有尺调、《霸王卸甲》和三种整体移调。保留 4–1 弦序，最下轴按正面遮挡。 [教学定弦](https://www.easonmusicschool.com/how-to-tune-zhongruan-liuqin-and-pipa/) |
 | 中国民乐 | `Guzheng` · 古筝 · 古箏 · gǔzhēng | Chinese instruments。21 弦、D 大调五声音阶，另有 G／C／A／F。沿用远侧 21 弦到近侧 1 弦和 Far／Middle／Near／All。验收切换时定位、完成勾与对应弦轴一致。 [实物调音教学](https://yunyangmusic.com/pages/how-to-set-up-tune-your-guzheng) |
 | 中国民乐 | `Guqin` · 古琴 · gǔqín | Chinese instruments。七弦，正调默认 C₂–D₂–F₂–G₂–A₂–C₃–D₃，另有蕤宾调、慢角调。进入时显示实际目标音，比对每个调式的实琴定弦。 |
 | 中国民乐 | `Yangqin` · 扬琴 · 揚琴 · yángqín | 402 专页按五排琴码组织 61 个击弦音位。第 2 码可换边及复测，第 1、3、4、5 码显示各自的击弦侧。全琴和局部可往返。预览 118 的深色 Relief 已在 iPhone 验收，音高状态由模拟输入触发。 [音位与弦路实现](../../TheMetronome/TunerYangqin.swift) · [402 音位图，第 22 页](https://cloud.hakka.gov.tw/Attachment/1/1122115534871.pdf) |

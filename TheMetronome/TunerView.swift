@@ -6,10 +6,10 @@ struct TunerInstrumentSelection: Equatable {
     let profile: TunerProfile
     let layout: TunerHeadstock?
 
-    var supportsYangqinRelief = false
+    let supportsRelief: Bool
 
     func usesSculptedConsole(_ skin: ControlSkin) -> Bool {
-        skin == .sculpted && (layout?.supportsRelief == true || supportsYangqinRelief)
+        skin == .sculpted && supportsRelief
     }
 }
 
@@ -80,7 +80,8 @@ struct TunerView: View {
     @State private var tuningDetent = PresentationDetent.large
     @State private var selectedString: Int?
     @State private var completed = Set<Int>()
-    @AppStorage("tuner.stringListLayout") private var stringListLayout = TunerStringListLayout.grouped
+    @AppStorage("tuner.stringListLayout") private var guzhengLayout = TunerStringListLayout.grouped
+    @AppStorage("tuner.sitarStringListLayout") private var sitarLayout: String?
     @State private var stringGroupIndex = 0
     @State private var yangqinCourse: Int?
     private var savedTunings: [String: [Int]] {
@@ -92,6 +93,12 @@ struct TunerView: View {
         guard let layout = preferredLayout(for: profile),
               layout.positions.count == strings.count else { return nil }
         return layout
+    }
+    private var chineseHeadstock: TunerChineseHeadstock? {
+        TunerChineseHeadstock.forInstrument(instrumentID, stringCount: strings.count)
+    }
+    private var ruanHeadstock: TunerRuanHeadstock? {
+        TunerRuanHeadstock.forInstrument(instrumentID, stringCount: strings.count)
     }
     private var regionalHeadstock: TunerRegionalHeadstock? {
         TunerRegionalHeadstock.forInstrument(profile.instrumentName, stringCount: strings.count)
@@ -134,6 +141,7 @@ struct TunerView: View {
     private var showsGuzheng: Bool {
         profile.instrumentName == "Guzheng" && strings.count == TunerGuzhengArtwork.stringCount
     }
+    private var showsRetuningChanges: Bool { showsGuzheng || zither == .guqin }
     private var stringTargetHeight: CGFloat { CGFloat(stringRows) * 44 }
     private var stringGroups: [TunerStringGroup] {
         TunerStringGroup.groups(for: profile.instrumentName, stringCount: strings.count)
@@ -167,7 +175,7 @@ struct TunerView: View {
 
     private func stringName(in groups: [TunerStringGroup]) -> String? {
         if showsYangqin { return activeString.map { TunerYangqin.courses[$0].name } }
-        if zither?.isKoto == true {
+        if zither != nil {
             return activeString.map { String(format: tunerText("String %d"), $0 + 1) }
                 ?? (audio.reading == nil ? nil : tunerText("Choose a string"))
         }
@@ -181,7 +189,11 @@ struct TunerView: View {
     private var notation: TunerPitchNotation {
         TunerPitchNotation(writtenOffset: profile.writtenOffset, prefersWritten: written)
     }
-    private var instrumentSelection: TunerInstrumentSelection { .init(profile: profile, layout: headstock, supportsYangqinRelief: showsYangqin) }
+    private var instrumentSelection: TunerInstrumentSelection {
+        .init(profile: profile, layout: headstock,
+              supportsRelief: headstock != nil || regionalHeadstock == .erhu || showsGuzheng
+                  || zither == .guqin || showsYangqin || chineseHeadstock != nil || ruanHeadstock != nil)
+    }
     private var showsRelief: Bool { instrumentSelection.usesSculptedConsole(design) }
     private var stringDrawing: TunerStringDrawing {
         TunerStringDrawing(palette: p, liveState: audio.reading?.state, active: activeString,
@@ -220,25 +232,25 @@ struct TunerView: View {
                                      centerX: headstock == .bass ? 172 : 180, select: auditionString) {
                         consoleControls
                     }
-                } else if let headstock = TunerChineseHeadstock.forInstrument(instrumentID, stringCount: strings.count) {
+                } else if let headstock = chineseHeadstock {
                     StringTuningFace(p: p, layout: headstock, strings: strings, note: concertNote, reading: audio.reading,
                                      status: statusLabel, drawing: stringDrawing, prefersFlats: profile.prefersFlatStringNotes,
-                                     select: auditionString) { EmptyView() }
-                } else if let headstock = TunerRuanHeadstock.forInstrument(instrumentID, stringCount: strings.count) {
+                                     select: auditionString) { consoleControls }
+                } else if let headstock = ruanHeadstock {
                     StringTuningFace(p: p, layout: headstock, strings: strings, note: concertNote, reading: audio.reading,
-                                     status: statusLabel, drawing: stringDrawing, select: auditionString) { EmptyView() }
+                                     status: statusLabel, drawing: stringDrawing, select: auditionString) { consoleControls }
                 } else if let headstock = regionalHeadstock {
                     StringTuningFace(p: p, layout: headstock, strings: strings, note: concertNote, reading: audio.reading,
                                      status: statusLabel, drawing: stringDrawing, prefersFlats: profile.prefersFlatStringNotes,
-                                     select: auditionString) { EmptyView() }
+                                     select: auditionString) { consoleControls }
                 } else if showsGuzheng {
                     TunerGuzhengFace(p: p, note: concertNote, reading: audio.reading, status: statusLabel,
                                      strings: strings, drawing: stringDrawing, groups: groups,
                                      groupIndex: min(stringGroupIndex, groups.count - 1),
-                                     showsAll: stringListLayout == .all,
+                                     showsAll: guzhengLayout == .all,
                                      soundingString: audio.referenceTone?.wire,
                                      canPlay: eligible, chooseGroup: chooseGuzhengGroup,
-                                     showOverview: showGuzhengOverview, select: auditionString)
+                                     showOverview: showGuzhengOverview, select: auditionString) { consoleControls }
                 } else {
                     InstrumentTuningDisplay(profile: profile, p: p, note: concertNote, reading: audio.reading,
                                             status: statusLabel, notation: notation,
@@ -284,6 +296,7 @@ struct TunerView: View {
         .preference(key: TunerInstrumentPreference.self, value: instrumentSelection)
         .onAppear {
             if !restoredSetup {
+                if sitarLayout == nil { sitarLayout = guzhengLayout.rawValue }
                 restoredSetup = true
                 restoreSetup()
             }
@@ -433,7 +446,7 @@ struct TunerView: View {
     }
 
     private var tuningSelector: some View {
-        let compact = headstock?.supportsRelief == true
+        let compact = headstock != nil && headstock != .pipa
         return Button(action: openTuning) {
             Text(tuningTitle)
                 .font(compact ? InstrumentType.value(16) : .system(size: 20))
@@ -477,12 +490,13 @@ struct TunerView: View {
     private func groupedStringTargets(_ groups: [TunerStringGroup]) -> TunerStringSelector {
         let notes = strings
         let drawing = stringDrawing
-        return TunerStringSelector(p: p, groups: groups, layout: stringListLayout,
+        let layout = sitarLayout.flatMap(TunerStringListLayout.init(rawValue:)) ?? guzhengLayout
+        return TunerStringSelector(p: p, groups: groups, layout: layout,
                                    groupIndex: min(stringGroupIndex, max(0, groups.count - 1)), completed: completed,
-                                   chooseLayout: { layout in
-            guard layout != stringListLayout else { return }
-            if layout == .grouped, let index = activeString { focusStringGroup(for: index) }
-            stringListLayout = layout
+                                   chooseLayout: { next in
+            guard next != layout else { return }
+            if next == .grouped, let index = activeString { focusStringGroup(for: index) }
+            sitarLayout = next.rawValue
         }, chooseGroup: { stringGroupIndex = $0 }) { index, group in
             stringTarget(index, pitch: notes[index], number: group.number(for: index),
                          numberSize: 11, drawing: drawing, emphasizeSelection: true,
@@ -502,10 +516,10 @@ struct TunerView: View {
     private func chooseGuzhengGroup(_ index: Int) {
         let groups = stringGroups
         guard groups.indices.contains(index),
-              index != stringGroupIndex || stringListLayout == .all else { return }
+              index != stringGroupIndex || guzhengLayout == .all else { return }
         let wasAuditioning = audio.status == .tone
         stringGroupIndex = index
-        stringListLayout = .grouped
+        guzhengLayout = .grouped
         if let target = activeString, !groups[index].wires.contains(target) {
             selectedString = nil
             held = nil
@@ -515,8 +529,8 @@ struct TunerView: View {
     }
 
     private func showGuzhengOverview() {
-        guard stringListLayout != .all else { return }
-        stringListLayout = .all
+        guard guzhengLayout != .all else { return }
+        guzhengLayout = .all
         if audio.status == .tone { audio.finishReference() }
     }
 
@@ -773,7 +787,19 @@ struct TunerView: View {
         return .height(256 + rows * rowHeight + groupSelectorHeight + customEditorButtonHeight)
     }
 
-    private func applySelection(_ choice: TunerProfile, custom: Bool) {
+    private func applySelection(_ choice: TunerProfile, custom: Bool, editedNotes: [Int]? = nil) {
+        let oldNotes = strings
+        let newNotes = editedNotes ?? (custom ? savedTunings[choice.instrumentID] ?? choice.strings : choice.strings)
+        if showsRetuningChanges, choice.instrumentID == instrumentID, newNotes.count == oldNotes.count {
+            completed = completed.filter { oldNotes.indices.contains($0) && oldNotes[$0] == newNotes[$0] }
+        } else {
+            completed.removeAll()
+        }
+        if let editedNotes {
+            var saved = savedTunings
+            saved[choice.instrumentID] = editedNotes
+            savedTuningData = (try? JSONEncoder().encode(saved)) ?? savedTuningData
+        }
         if choice.instrumentName != profile.instrumentName {
             checkGroupIndex = 0
             stringGroupIndex = 0
@@ -783,11 +809,10 @@ struct TunerView: View {
         useCustom = custom
         held = nil
         selectedString = nil
-        completed.removeAll()
     }
 
-    private func choose(_ choice: TunerProfile, custom: Bool, dismiss: Bool = true) {
-        applySelection(choice, custom: custom)
+    private func choose(_ choice: TunerProfile, custom: Bool, dismiss: Bool = true, editedNotes: [Int]? = nil) {
+        applySelection(choice, custom: custom, editedNotes: editedNotes)
         rememberSetup()
         if dismiss { sheet = nil }
     }
@@ -953,6 +978,9 @@ struct TunerView: View {
     }
 
     private func presetNotes(_ option: TunerProfile) -> String {
+        if showsRetuningChanges, option.strings.count == strings.count {
+            return retuningChanges(to: option.strings)
+        }
         guard option.instrumentName == "Bağlama" else {
             return option.strings.map { TunerPitch.label($0, flats: option.prefersFlatStringNotes) }.joined(separator: "  ")
         }
@@ -961,6 +989,25 @@ struct TunerView: View {
         return layout.wireRanges.map { range in
             Set(wires[range]).sorted().map(TunerPitch.label).joined(separator: "/")
         }.joined(separator: "  ")
+    }
+
+    private func retuningChanges(to target: [Int]) -> String {
+        let current = strings
+        let changes = current.indices.filter { current[$0] != target[$0] }
+        if changes.isEmpty { return String(format: tunerText("%d strings"), current.count) }
+        let groups = Dictionary(grouping: changes) { index in
+            let from = current[index], to = target[index]
+            // Register changes need explicit octaves, even if both notes have the same name.
+            if abs(to - from) >= 6 {
+                return TunerPitch.label(from, flats: profile.prefersFlatStringNotes) + " → " + TunerPitch.label(to, flats: profile.prefersFlatStringNotes)
+            }
+            return TunerPitch.name(from, flats: profile.prefersFlatStringNotes) + " → " + TunerPitch.name(to, flats: profile.prefersFlatStringNotes)
+        }
+        return groups.sorted { $0.value[0] < $1.value[0] }.map { pitches, indices in
+            if indices.count == 1 { return String(format: tunerText("String %d"), indices[0] + 1) + " · " + pitches }
+            let numbers = indices.map { String($0 + 1) }.joined(separator: ", ")
+            return String(format: tunerText("Strings %@"), numbers) + " · " + pitches
+        }.joined(separator: "\n")
     }
 
     private var customTuningEditor: some View {
@@ -972,12 +1019,12 @@ struct TunerView: View {
                 .textInputAutocapitalization(.characters).autocorrectionDisabled()
                 .padding(12).insetPanel(p, radius: 9)
                 .accessibilityIdentifier("tuner-custom-notes")
+            if showsRetuningChanges, let notes = parsedDraft, notes.count == strings.count, notes != strings {
+                Text(retuningChanges(to: notes)).font(.caption).monospacedDigit()
+            }
             Button {
                 guard let notes = parsedDraft else { return }
-                var saved = savedTunings
-                saved[instrumentID] = notes
-                if let data = try? JSONEncoder().encode(saved) { savedTuningData = data }
-                choose(profile, custom: true, dismiss: !model.playing)
+                choose(profile, custom: true, dismiss: !model.playing, editedNotes: notes)
             } label: {
                 Text(L10n.text("Save")).frame(maxWidth: .infinity).frame(height: 44)
             }
@@ -999,9 +1046,10 @@ struct TunerView: View {
         audio.isChromatic = chromatic
         audio.chromaticRange = chromaticRange
         audio.clearReading(preservingEnvelope: true, waitsForStringAttack: waitsForStringAttack)
+        audio.confirmsStringChanges = profile.instrumentName == "Gaohu"
         audio.tracksPlucks = ["Guitar & bass", "Plucked strings"].contains(profile.family)
             || profile.family == TunerProfile.middleEasternFamily
-            || ["Sitar", "Yangqin", "Guzheng", "Guqin", "Koto", "Shamisen"].contains(profile.instrumentName)
+            || ["Sitar", "Pipa", "Yangqin", "Guzheng", "Guqin", "Koto", "Shamisen"].contains(profile.instrumentName)
         #if DEBUG
         if refreshPreview, audio.status == .listening { _ = audio.previewReading() }
         #endif

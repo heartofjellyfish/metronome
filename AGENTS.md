@@ -27,5 +27,6 @@
 # Tuner design and catalog
 
 - Before changing a tuner page or its controls, read [Tuner page standards](Design/Tuner/page-standards.md). Use the guzheng and guitar references when reviewing illustration, alignment, and completion feedback.
+- For Chinese peg-tuned instruments, follow the pipa workflow in the page standards and consult the [per-instrument evidence](Design/Tuner/chinese-expansion-plan.md).
 - Before changing supported instruments, discovery, or presets, read [Instrument catalog plan](Design/Tuner/instrument-catalog-plan.md). It distinguishes current support, proposed changes, and candidates. Preserve existing instrument and preset IDs when reorganizing.
 - Follow the [tuner release scope](Design/Tuner/release-scope.md) for the App Store update and parallel session boundaries.

@@ -728,6 +728,7 @@ struct TunerTracker {
     private var chromaticCenter = ChromaticCenter()
     private var waitsForStringAttack = false
     private var chromaticPitch = ChromaticPitchStabilizer()
+    private var pendingStringChange: (note: Int, at: TimeInterval)?
 
     mutating func reset(preservingEnvelope: Bool = false, waitsForStringAttack: Bool = false) {
         resetReading()
@@ -739,6 +740,7 @@ struct TunerTracker {
     }
 
     private mutating func resetReading() {
+        pendingStringChange = nil
         previous = nil
         centeredSince = nil
         lastValidAt = nil
@@ -746,6 +748,8 @@ struct TunerTracker {
         chromaticCenter = ChromaticCenter()
         chromaticPitch = ChromaticPitchStabilizer()
     }
+    var confirmsStringChanges = false
+
     mutating func read(hz: Double?, reference: Int, targets: [Int], held: Int?, time: TimeInterval,
                        response: TunerResponse = .balanced, pluckLevel: Float? = nil,
                        guardsPluckHarmonics: Bool = true, chromatic: Bool = false,
@@ -799,6 +803,16 @@ struct TunerTracker {
         } else if chromatic {
             chromaticPitch = ChromaticPitchStabilizer()
         }
+        if confirmsStringChanges, held == nil, let nearest, let previous, nearest != previous.note {
+            // A bow release can briefly measure the other open string.
+            // Require a second fresh observation before moving its label.
+            if pendingStringChange?.note != nearest || time - (pendingStringChange?.at ?? time) > 0.080 {
+                let retained = missingSample(at: time)
+                pendingStringChange = (nearest, time)
+                return retained
+            }
+        }
+        pendingStringChange = nil
         lastValidAt = time
         var note = held ?? nearest ?? Int(exact.rounded())
         if held == nil, let old = previous, old.note != note,
@@ -855,6 +869,7 @@ struct TunerTracker {
     }
 
     private mutating func missingSample(at time: TimeInterval) -> TunerReading? {
+        pendingStringChange = nil
         centeredSince = nil
         lastCenteredSampleAt = nil
         chromaticCenter.pause(at: time)

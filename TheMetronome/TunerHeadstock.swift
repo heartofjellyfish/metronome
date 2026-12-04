@@ -130,7 +130,6 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
         }
     }
 
-    var supportsRelief: Bool { self != .pipa }
 
     var isHeadless: Bool { self == .headlessGuitar || self == .headlessGuitarSeven }
     private var clampSlant: CGFloat { self == .headlessGuitarSeven ? 0.17 : 0 }
@@ -688,7 +687,7 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
     }
 
     private func reliefFinish(for drawing: TunerStringDrawing) -> TunerArtworkRelief? {
-        drawing.relief ? TunerArtworkRelief(palette: drawing.palette) : nil
+        drawing.relief ? TunerArtworkRelief(palette: drawing.palette, darkWood: self == .pipa && drawing.palette.dark) : nil
     }
 
     private func drawReliefBody(_ body: Path, nutShape: Path, in context: GraphicsContext,
@@ -722,13 +721,24 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
     }()
 
     private var pipaPegs: [StringPosition] {
-        // In the front view, the lowest peg carries string 1 (A3 in standard tuning).
-        [
-            string(174, 117, nutX: 164, left: true, offset: 74, labelX: 45),
-            string(177, 142, nutX: 175, left: false, offset: 83, labelX: 315),
-            string(183, 173, nutX: 185, left: true, offset: 87, labelX: 45),
-            string(190, 192, nutX: 196, left: false, offset: 77, labelX: 315)
+        // Shank, grip and winding are placed from the box cheek, not from the string hole.
+        func peg(at y: CGFloat, windingX: CGFloat, nutX: CGFloat, left: Bool) -> StringPosition {
+            let wall = Self.pipaWallX(at: y, left: left)
+            let key = CGPoint(x: wall + (left ? -57 : 57), y: y)
+            return StringPosition(post: CGPoint(x: windingX, y: y), key: key, nutX: nutX,
+                                  label: CGPoint(x: left ? 45 : 315, y: y), left: left)
+        }
+        return [
+            peg(at: 117, windingX: 174, nutX: 165, left: true),
+            peg(at: 142, windingX: 177, nutX: 175, left: false),
+            peg(at: 171, windingX: 183, nutX: 185, left: true),
+            peg(at: 190, windingX: 190, nutX: 195, left: false)
         ]
+    }
+
+    private static func pipaWallX(at y: CGFloat, left: Bool) -> CGFloat {
+        let halfWidth = 18 + 5 * min(1, max(0, (y - 80) / 103))
+        return 180 + (left ? -halfWidth : halfWidth)
     }
 
     private static let pipaCrown = """
@@ -738,25 +748,69 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
         Q 187 87 198 86 C 211 83 219 72 220 59
         C 222 48 215 40 216 30 Q 216 22 209 24 Q 208 16 203 17 C 195 18 185 19 180 13 Z
         """
-    private static let pipaNeckEnd: CGFloat = 261
+    private static let pipaNeckEnd: CGFloat = 248
     private static let pipaNeck = """
-        M 162 80 L 198 80 C 199 115 199 153 203 183
-        L 203 208 Q 203 211 199 212 Q 199 239 202 \(pipaNeckEnd)
-        L 158 \(pipaNeckEnd) Q 161 239 161 212 Q 157 211 157 208
-        L 157 183 C 161 153 161 115 162 80 Z
+        M 162 80 L 198 80 L 203 183 L 203 201
+        Q 201 222 202 \(pipaNeckEnd) L 158 \(pipaNeckEnd)
+        Q 159 222 157 201 L 157 183 Z
         """
-    private static let pipaNut = CGRect(x: 157, y: 183, width: 46, height: 12)
-    private static let pipaKeyOutline = Path(tunerCommands: """
-        M 53 -3.1 C 32 -3.2 9 -10.6 -7 -10.8
-        C -14 -11 -17 -7 -17 0 C -17 7 -14 11 -7 10.8
-        C 9 10.6 32 3.2 53 3.1 Z
+    private static let pipaNut = CGRect(x: 157, y: 183, width: 46, height: 13)
+    // The rounded saddle stands ahead of the box heel. Below it the first xiang
+    // presents a broad sloped face and a narrow playing edge to the front view.
+    private static let pipaNutLip = Path(tunerCommands: """
+        M 157 186 Q 157 183 160 183 L 200 183 Q 203 183 203 186
+        L 203 192 Q 203 195 201 195.5 Q 180 197 159 195.5 Q 157 195 157 192 Z
         """)
-    private static let pipaKey = Path { path in
-        path.addPath(pipaKeyOutline)
-        path.move(to: CGPoint(x: -11, y: -10))
-        path.addQuadCurve(to: CGPoint(x: -11, y: 10), control: CGPoint(x: -15, y: 0))
+    private static let pipaNutHeel = Path(tunerCommands: """
+        M 157.5 192 L 202.5 192 L 202 211 Q 180 212.5 158 211 Z
+        """)
+    // Front projection of the 541: the ridge is about 0.84 nut widths below
+    // the lip. Its two faces meet at one playing edge, towards the body.
+    private static let pipaNutBearingY: CGFloat = 195
+    private static let pipaXiangRidgeY = pipaNutBearingY + 0.84 * pipaNut.width
+    private static let pipaFirstXiang = Path(tunerCommands: """
+        M 159 212 L 201 212 L 201.5 \(pipaXiangRidgeY) L 158.5 \(pipaXiangRidgeY) Z
+        """)
+    private static let pipaXiangFront = Path(tunerCommands: """
+        M 158.5 \(pipaXiangRidgeY) L 201.5 \(pipaXiangRidgeY) L 201 244 L 159 244 Z
+        """)
+    // The 541 has pale strips of finite width on the front edges of the nut
+    // and each xiang. They stay visible in diffuse light and run behind the strings.
+    private static let pipaEdgeStrips = Path { path in
+        path.addPath(Path(tunerCommands: """
+            M 157.4 193 Q 180 194.5 202.6 193 Q 202.6 195 201 195.5
+            Q 180 197 159 195.5 Q 157.4 195 157.4 193 Z
+            """))
+        let crest = CGRect(x: 158.5, y: pipaXiangRidgeY - 0.4, width: 43, height: 2)
+        path.addRoundedRect(in: crest, cornerSize: CGSize(width: 0.4, height: 0.4))
     }
-    private static let pipaStem = CGRect(x: 52, y: -3.5, width: 23, height: 7)
+    private static let pipaXiangOutline = pipaFirstXiang.union(pipaXiangFront)
+    private static let pipaHalfShaft: CGFloat = 4.5
+    // One continuous turned peg, viewed through two openings around the solid cheek.
+    // The identical left and right moulds end at the same distance from the wall.
+    private static let pipaGripTop = Path(tunerCommands: """
+        M -81 0 C -81 -7 -79 -10.8 -73 -11.2
+        C -63 -12 -45 -9.4 -31 -7.4 Q -23 -6 -18 -5.1 Q -11 -4.5 0 -4.5
+        """)
+    private func pipaPegPlacement(_ peg: StringPosition) -> CGAffineTransform {
+        CGAffineTransform(a: peg.left ? 1 : -1, b: 0, c: 0, d: 1,
+                          tx: Self.pipaWallX(at: peg.post.y, left: peg.left), ty: peg.post.y)
+    }
+
+    private func pipaPegShape(_ placement: CGAffineTransform) -> Path {
+        let seatedTip = 2 * abs(placement.tx - 180) - 1.5
+        // The tip ends inside the opposite cheek. Mirror the grip about its shaft axis.
+        var shape = Self.pipaGripTop
+        shape.addLine(to: CGPoint(x: seatedTip, y: -Self.pipaHalfShaft))
+        shape.addLine(to: CGPoint(x: seatedTip, y: Self.pipaHalfShaft))
+        shape.addLine(to: CGPoint(x: 0, y: Self.pipaHalfShaft))
+        shape.addQuadCurve(to: CGPoint(x: -18, y: 5.1), control: CGPoint(x: -11, y: 4.5))
+        shape.addQuadCurve(to: CGPoint(x: -31, y: 7.4), control: CGPoint(x: -23, y: 6))
+        shape.addCurve(to: CGPoint(x: -73, y: 11.2), control1: CGPoint(x: -45, y: 9.4), control2: CGPoint(x: -63, y: 12))
+        shape.addCurve(to: CGPoint(x: -81, y: 0), control1: CGPoint(x: -79, y: 10.8), control2: CGPoint(x: -81, y: 7))
+        shape.closeSubpath()
+        return shape.applying(placement)
+    }
 
     private func drawPipa(in context: GraphicsContext, surface: Color, drawing: TunerStringDrawing) {
         let widths = stringWidths
@@ -772,28 +826,68 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
         inside.clip(to: cavity)
         var outside = context
         outside.clip(to: neck, options: .inverse)
+        let finish = reliefFinish(for: drawing)
+        if let finish {
+            finish.raisedBody(neck, in: context)
+            finish.raisedBody(crown, in: context)
+            finish.recess(cavity, in: context)
+        }
         let pegs = pipaPegs
-        let halfShaft = Self.pipaStem.height / 2
+        let halfShaft = Self.pipaHalfShaft
         for (index, peg) in pegs.enumerated() {
             let color = drawing.color(for: index)
-            drawKey(peg, handle: Self.pipaKey, stem: Self.pipaStem, in: outside, ink: color, surface: surface)
+            let placement = pipaPegPlacement(peg)
+            let shape = pipaPegShape(placement)
+            let highlighted = drawing.highlights(index)
+            drawFitting(shape, in: outside, ink: color, surface: surface, finish: finish,
+                        highlighted: highlighted, height: 0.74, width: Self.outlineStroke.lineWidth)
             if cavity.contains(peg.post) {
-                let shaft = Path(CGRect(x: neck.boundingRect.minX, y: peg.post.y - halfShaft,
-                                        width: neck.boundingRect.width, height: 2 * halfShaft))
-                inside.stroke(shaft, with: .color(color), lineWidth: 0.85)
+                drawFitting(shape, in: inside, ink: color, surface: surface, finish: finish,
+                            highlighted: highlighted, height: 0.38, width: 0.85)
             }
         }
-
-        drawPipaProfile(crown: crown, neck: neck, in: context, ink: ink, stroke: Self.outlineStroke)
-        context.stroke(cavity, with: .color(ink), lineWidth: 0.9)
-        context.stroke(Path(roundedRect: nut, cornerRadius: 2), with: .color(ink), lineWidth: 1.2)
-
-        let firstXiang = contour("M 161 228 L 199 228 L 199.5 233 L 160.5 233 Z")
-        context.stroke(firstXiang, with: .color(ink), lineWidth: 0.85)
+        if let finish {
+            finish.raised(Self.pipaNutHeel, in: context, height: 0.36)
+            // The inclined face emerges from the shadow below the nut. Only
+            // its body-side ridge catches the light; no second rounded nut.
+            let face = Self.pipaFirstXiang
+            let bounds = face.boundingRect
+            let colors = drawing.palette.dark
+                ? [Color(hex: 0x363330), Color(hex: 0x57524B)]
+                : [Color(hex: 0xC8BEAE), Color(hex: 0xE7DFD1)]
+            context.fill(face, with: .linearGradient(Gradient(colors: colors),
+                         startPoint: CGPoint(x: bounds.midX, y: bounds.minY),
+                         endPoint: CGPoint(x: bounds.midX, y: bounds.maxY)))
+            context.fill(Self.pipaXiangFront, with: .color(Color(hex: drawing.palette.dark ? 0x302E2B : 0xB7AD9F)))
+            finish.raisedNut(Self.pipaNutLip, in: context)
+        } else {
+            context.stroke(cavity, with: .color(ink), lineWidth: 0.9)
+            for part in [Self.pipaNutHeel, Self.pipaNutLip] {
+                context.fill(part, with: .color(surface))
+                context.stroke(part, with: .color(ink), lineWidth: 0.85)
+            }
+            context.stroke(Self.pipaXiangOutline, with: .color(ink.opacity(0.55)), lineWidth: 0.8)
+        }
+        let strips = Self.pipaEdgeStrips
+        context.stroke(strips, with: .color(.black.opacity(drawing.palette.dark ? 0.20 : 0.44)), lineWidth: 0.7)
+        context.fill(strips, with: .color(Color(hex: drawing.palette.dark ? 0xCCC6BA : 0xFFF9EE)))
+        var overStrips = context
+        overStrips.clip(to: strips)
+        for (index, peg) in pegs.enumerated() {
+            let x = peg.nutX + 0.45
+            let wireShadow = Path { path in
+                path.move(to: CGPoint(x: x, y: nut.minY))
+                path.addLine(to: CGPoint(x: x, y: Self.pipaXiangRidgeY + 2))
+            }
+            overStrips.stroke(wireShadow, with: .color(.black.opacity(0.34)), lineWidth: widths[index] + 0.35)
+        }
+        if finish == nil || drawing.allTuned {
+            drawPipaProfile(crown: crown, neck: neck, in: context, ink: ink, stroke: Self.outlineStroke)
+        }
 
         for index in drawing.paintOrder(pegs.indices) {
             let peg = pegs[index]
-            let color = drawing.color(for: index)
+            let color = drawing.relief ? drawing.stringColor(for: index) : drawing.color(for: index)
             let weight = widths[index]
             if cavity.contains(peg.post) {
                 drawPegboxWinding(peg, halfShaft: halfShaft, in: context, inside: inside, color: color, weight: weight)
@@ -802,7 +896,7 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
                 let nutContact = CGPoint(x: peg.nutX, y: nut.minY)
                 context.stroke(wire(from: nutContact, at: peg.nutX), with: .color(color), lineWidth: weight)
             }
-            drawNutContacts(at: peg.nutX, index: index, in: context, drawing: drawing)
+            drawing.drawContacts([CGPoint(x: peg.nutX, y: Self.pipaNutBearingY)], for: index, in: context)
         }
     }
 
@@ -814,10 +908,12 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
         context.stroke(crown, with: .color(ink), style: stroke)
     }
 
+    private var nutBearingY: CGFloat { self == .pipa ? Self.pipaNutBearingY : nut.minY }
+
     private func wire(from start: CGPoint, at nutX: CGFloat) -> Path {
         Path { path in
             path.move(to: start)
-            path.addLine(to: CGPoint(x: nutX, y: nut.minY))
+            path.addLine(to: CGPoint(x: nutX, y: nutBearingY))
             path.addLine(to: CGPoint(x: nutX, y: neckEnd))
         }
     }
@@ -830,7 +926,7 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
             return positions.map(bassWire)
         case .pipa:
             return pipaPegs.enumerated().map { index, peg in
-                let start = index == 3 ? CGPoint(x: peg.nutX, y: nut.minY) : pegboxWireStart(peg, halfShaft: Self.pipaStem.height / 2)
+                let start = index == 3 ? CGPoint(x: peg.nutX, y: nut.minY) : pegboxWireStart(peg, halfShaft: Self.pipaHalfShaft)
                 return wire(from: start, at: peg.nutX).applying(Self.pipaDetailTransform)
             }
         case .violin, .viola, .cello, .doubleBass:
@@ -1351,7 +1447,7 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
         inside.stroke(secondTurn, with: .color(recessColor ?? color), lineWidth: weight)
         let strand = Path { path in
             addTurn(to: &path, x: peg.post.x)
-            path.addLine(to: CGPoint(x: peg.nutX, y: nut.minY))
+            path.addLine(to: CGPoint(x: peg.nutX, y: nutBearingY))
             path.addLine(to: CGPoint(x: peg.nutX, y: neckEnd))
         }
         let style = StrokeStyle(lineWidth: weight, lineCap: .butt, lineJoin: .round)
@@ -1532,20 +1628,22 @@ enum TunerHeadstock: String, Hashable, TunerHeadstockDrawing {
             let ink = selected ? Color(hex: 0xF5F0E2) : palette.ink
             let stroke = StrokeStyle(lineWidth: 6.2, lineCap: .round, lineJoin: .round)
             if self == .pipa {
+                // Fit the shorter crop to the same optical height as the other picker icons.
+                context.translateBy(x: 180, y: 165)
+                context.scaleBy(x: 1.26, y: 1.26)
+                context.translateBy(x: -180, y: -(13 + Self.pipaNeckEnd) / 2)
                 let neck = contour(Self.pipaNeck)
                 drawPipaProfile(crown: contour(Self.pipaCrown), neck: neck, in: context, ink: ink, stroke: stroke)
                 var outside = context
                 outside.clip(to: neck, options: .inverse)
                 for peg in pipaPegs {
-                    let placement = CGAffineTransform(scaleX: peg.left ? 1 : -1, y: 1)
-                        .concatenating(CGAffineTransform(translationX: peg.key.x, y: peg.key.y))
-                    let stem = Path { path in
-                        path.move(to: CGPoint(x: Self.pipaStem.minX, y: 0))
-                        path.addLine(to: CGPoint(x: Self.pipaStem.maxX, y: 0))
-                    }
-                    outside.stroke(stem.applying(placement), with: .color(ink), lineWidth: 4.8)
-                    outside.stroke(Self.pipaKeyOutline.applying(placement), with: .color(ink), style: stroke)
+                    outside.stroke(pipaPegShape(pipaPegPlacement(peg)), with: .color(ink), style: stroke)
                 }
+                let nutEdge = Path { path in
+                    path.move(to: CGPoint(x: Self.pipaNut.minX, y: Self.pipaNutBearingY))
+                    path.addLine(to: CGPoint(x: Self.pipaNut.maxX, y: Self.pipaNutBearingY))
+                }
+                context.stroke(nutEdge, with: .color(ink), lineWidth: 4)
                 return
             }
             let shape = contour(outline)

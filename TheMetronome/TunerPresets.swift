@@ -9,6 +9,11 @@ struct TunerPresetSection: Identifiable {
 extension TunerProfile {
     var tuningSections: [TunerPresetSection] {
         let options = tunings
+        if instrumentID == "Pipa" {
+            let transpositions = ["Whole step down", "Half step down", "Half step up"]
+            return [.init(title: nil, options: options.filter { !transpositions.contains($0.tuningName) }),
+                    .init(title: "Other tunings", options: options.filter { transpositions.contains($0.tuningName) })]
+        }
         guard instrumentName == "Guitar" else { return [.init(title: nil, options: options)] }
         let common = ["Standard", "Drop D", "Half step down", "Whole step down", "Open D", "Open G", "DADGAD"]
         let groups: [(String, [TunerProfile])] = [
@@ -134,18 +139,29 @@ enum TunerPresets {
             ("Sawmill", [67,50,55,60,62]), ("Open D", [66,50,54,57,62]),
             ("Open C", [67,48,55,60,64]), ("Open D with A drone", [69,50,54,57,62]),
         ],
+        "Zhongruan": [("Fifths", [43,50,57,64])],
+        "Daruan": [("Fifths", [36,43,50,57])],
+        "Liuqin": [("A–D–A–D", [57,62,69,74])],
+        "Gaohu": [("A4–E5", [69,76])],
+        "Zhonghu": [("A3–E4", [57,64])],
+        "Dombra": [
+            ("Shertpe fifths", [50,57]), ("Song accompaniment", [48,53]),
+        ],
         "Morin khuur": [("F3–B♭3", [53,58])],
         "Large sanxian": [("D2–A2–D3", [38,45,50])],
         "Erhu": [
+            ("Erquan strings", [55,62]),
             ("Whole step down", [60,67]), ("Half step down", [61,68]),
             ("Half step up", [63,70]),
         ],
         "Pipa": [
+            ("Chi diao", [43,50,52,57]), ("Bawang xiejia", [45,47,52,57]),
             ("Whole step down", [43,48,50,55]), ("Half step down", [44,49,51,56]),
             ("Half step up", [46,51,53,58]),
         ],
         "Guqin": [
             ("Ruibin diao", [36,38,41,43,46,48,50]), ("Manjiao diao", [36,38,40,43,45,48,50]),
+            ("Qiliang diao", [36,39,41,43,46,48,50]), ("Guxian diao", [36,39,41,43,46,48,51]),
         ],
         "Koto": [
             ("Hirajōshi, low first string", [50,55,57,58,62,63,67,69,70,74,75,79,81]),

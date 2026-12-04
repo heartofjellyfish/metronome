@@ -44,10 +44,10 @@ struct InstrumentTuningDisplay<Console: View, Targets: View>: View {
         let singleRowZither = zither == .guqin
         let isKoto = zither?.isKoto == true
         let diagramWidth: CGFloat = isKoto ? 348 : 336
-        let verticalOffset: CGFloat = isKoto ? 38 : singleRowZither ? 5 : 0
-        let targetLift: CGFloat = yangqin != nil ? 3 : isKoto ? 12 : singleRowZither ? 46 : 0
-        let showsYangqinConsole = yangqin != nil && drawing.relief
-        let offset: CGFloat = showsYangqinConsole ? TunerConsoleMetrics.faceHeight - 637 : 0
+        let verticalOffset: CGFloat = isKoto ? 38 : singleRowZither ? (drawing.relief ? -70 : -22) : 0
+        let targetLift: CGFloat = yangqin != nil ? 3 : isKoto ? 12 : singleRowZither ? (drawing.relief ? 66 : 38) : 0
+        let showsConsole = drawing.relief
+        let offset: CGFloat = showsConsole ? TunerConsoleMetrics.faceHeight - 637 : 0
         var bounds = CGRect(x: 180 - diagramWidth * scale / 2,
                             y: 310 + offset + height * (1 - scale) / 2 + verticalOffset,
                             width: diagramWidth * scale, height: height * scale)
@@ -60,12 +60,12 @@ struct InstrumentTuningDisplay<Console: View, Targets: View>: View {
                              prefersFlats: strings.isEmpty || profile.prefersFlatStringNotes,
                              notation: notation, showsPitchCheck: strings.isEmpty && yangqin == nil,
                              stringName: stringName, showsStringStatus: drawing.active != nil,
-                             readoutScale: showsYangqinConsole ? TunerConsoleMetrics.readoutScale : 1,
-                             readoutY: showsYangqinConsole ? TunerConsoleMetrics.readoutY : 222,
-                             showsTuningConsole: showsYangqinConsole, faceHeight: 637 + offset,
-                             reliefStringStatus: showsYangqinConsole,
+                             readoutScale: showsConsole ? TunerConsoleMetrics.readoutScale : 1,
+                             readoutY: showsConsole ? TunerConsoleMetrics.readoutY : 222,
+                             showsTuningConsole: showsConsole, faceHeight: 637 + offset,
+                             reliefStringStatus: showsConsole && yangqin != nil,
                              auditionNote: auditionNote, previewingNote: previewingNote) {
-            if showsYangqinConsole { console().position(x: 180, y: TunerConsoleMetrics.controlsY) }
+            if showsConsole { console().position(x: 180, y: TunerConsoleMetrics.controlsY) }
             if let diagram {
                 if let yangqin {
                     yangqinDrawing(yangqin, in: bounds)
@@ -136,15 +136,16 @@ struct InstrumentTuningDisplay<Console: View, Targets: View>: View {
     }
     private func wireDrawing(_ diagram: any TunerWireDiagram, in bounds: CGRect) -> some View {
         let frame = diagram.frame(in: bounds)
+        let local = CGRect(origin: .zero, size: frame.size)
         return Canvas { context, _ in
-            diagram.draw(in: context, frame: frame, surface: p.tunerDrawingSurface, drawing: drawing)
+            diagram.draw(in: context, frame: local, surface: p.tunerDrawingSurface, drawing: drawing)
         }
-        .frame(width: 360, height: 637)
-        .contentShape(Path(frame))
+        .frame(width: frame.width, height: frame.height)
+        .contentShape(Rectangle())
         .modifier(TunerReferenceGesture { action, point in
-            if let index = diagram.string(at: point, in: frame) { select(index, action) }
+            if let index = diagram.string(at: point, in: local) { select(index, action) }
         })
         .accessibilityHidden(true)
-        .position(x: 180, y: 318.5)
+        .position(x: frame.midX, y: frame.midY)
     }
 }

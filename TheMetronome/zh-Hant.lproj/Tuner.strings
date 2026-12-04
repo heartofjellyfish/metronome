@@ -220,6 +220,8 @@
 "Pause click to tune" = "暫停節拍並調音";
 "Piano" = "鋼琴";
 "Piccolo" = "短笛";
+"Chi diao" = "尺調";
+"Bawang xiejia" = "霸王卸甲";
 "Pipa" = "琵琶";
 "Pitch checks" = "音高檢查";
 "Pitched percussion" = "有音高打擊樂";
@@ -318,3 +320,13 @@
 "Right side" = "右側";
 "Full view" = "全琴";
 "Both sides in tune" = "兩側均已調準";
+
+"Erquan strings" = "二泉專用弦";
+"Shertpe fifths" = "舍爾特佩五度定弦";
+"Song accompaniment" = "彈唱伴奏";
+
+"Qiliang diao" = "淒涼調";
+"Guxian diao" = "姑洗調";
+
+"Strike right of bridge" = "擊碼右側";
+"Strike left of bridge" = "擊碼左側";
