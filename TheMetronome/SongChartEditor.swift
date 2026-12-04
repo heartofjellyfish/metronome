@@ -152,6 +152,8 @@ struct SongChartEditor: View {
     @State private var chordQuality = ""
     @State private var chordBass = ""
     @State private var expandedChordOptions = false
+    private static let compactChordDetent = PresentationDetent.height(460)
+    @State private var chordDetent = SongChartEditor.compactChordDetent
     @Environment(\.controlSkin) private var skin
     @FocusState private var textFocused: Bool
     private enum Pane: Equatable, Identifiable {
@@ -327,16 +329,22 @@ struct SongChartEditor: View {
         }
         .sheet(item: $pane, onDismiss: { textFocused = false; invalidChord = false; wantsLetters = false }) { selectedPane in
             Group {
-                if selectedPane == .sectionTiming, let section = timingSection {
-                    SectionTimingControls(section: section, bpm: bpm, beats: beats, denominator: denominator,
-                                          palette: p, cancel: { pane = nil }) { meter, tempo in
-                        confirmSectionDraft()
-                        session.setSectionTiming(meter: meter, bpm: tempo, inheritedBeats: beats)
-                        pane = nil
-                    }.foregroundStyle(ink)
-                } else { panel(selectedPane) }
+                if selectedPane == .chord {
+                    panel(selectedPane)
+                        .presentationDetents([Self.compactChordDetent, .large], selection: $chordDetent)
+                } else {
+                    Group {
+                        if selectedPane == .sectionTiming, let section = timingSection {
+                            SectionTimingControls(section: section, bpm: bpm, beats: beats, denominator: denominator,
+                                                  palette: p, cancel: { pane = nil }) { meter, tempo in
+                                confirmSectionDraft()
+                                session.setSectionTiming(meter: meter, bpm: tempo, inheritedBeats: beats)
+                                pane = nil
+                            }.foregroundStyle(ink)
+                        } else { panel(selectedPane) }
+                    }.presentationDetents(selectedPane == .key ? [.height(400), .large] : [.medium, .large])
+                }
             }
-                .presentationDetents(selectedPane == .key ? [.height(400), .large] : selectedPane == .chord ? [.height(460), .large] : [.medium, .large])
                 .presentationContentInteraction(selectedPane == .moreSections ? .scrolls : .automatic)
                 .presentationDragIndicator(.visible)
                 .presentationBackground(paper)
@@ -1010,6 +1018,7 @@ struct SongChartEditor: View {
         invalidChord = false
         expandedChordOptions = false
         textFocused = false
+        chordDetent = Self.compactChordDetent
         pane = .chord
     }
 
@@ -1220,6 +1229,10 @@ struct SongChartEditor: View {
                 TextField(letters ? "C/E, Am7" : "1/3, 6m7", text: typedChord)
                     .font(SongPaper.font(35)).textInputAutocapitalization(.never)
                     .autocorrectionDisabled().focused($textFocused)
+                    .onChange(of: textFocused) { _, focused in
+                        // Keep the builder controls in place when the keyboard changes layout or hides.
+                        if focused { chordDetent = .large }
+                    }
                     .submitLabel(.done).onSubmit(applyChord)
                     .frame(minHeight: 48)
                     .overlay(alignment: .trailing) {
