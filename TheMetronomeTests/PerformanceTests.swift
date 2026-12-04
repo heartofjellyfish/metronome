@@ -3,14 +3,171 @@ import AVFoundation
 @testable import TheMetronome
 
 final class PerformanceTests: XCTestCase {
+    @MainActor func testChartDisplayLibraryApplyThenLocalEdit() {
+        let suiteName = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = ChartDisplayPreferences.Store(defaults: defaults)
+        let one = ChartDisplayPreferences(songID: UUID(), store: store)
+        let two = ChartDisplayPreferences(songID: UUID(), store: store)
+        two.barsPerLine = 4
+        one.barsPerLine = 2
+        one.sizeStep = 3
+        one.barlines = true
+        XCTAssertEqual(two.barsPerLine, 4)
+        one.applyToAll(names: true)
+        XCTAssertEqual(two.barsPerLine, 2)
+        XCTAssertEqual(two.sizeStep, 3)
+        XCTAssertTrue(two.barlines)
+        XCTAssertTrue(two.resolved(SongChart(tonic: 2)).prefersChordNames == true)
+        XCTAssertFalse(two.resolved(SongChart()).prefersChordNames == true)
+        let global = one.scopedToAllSongs(true)
+        global.chordSize = .s
+        global.barlines = false
+        XCTAssertEqual(two.chordSize, .s)
+        XCTAssertFalse(two.barlines)
+        two.barsPerLine = 4
+        XCTAssertEqual(one.barsPerLine, 2)
+        XCTAssertEqual(ChartDisplayPreferences(songID: two.songID, store: .init(defaults: defaults)).barsPerLine, 4)
+    }
+
+    func testBackspaceDeletesOnlyTitleOnlySectionAndCanUndo() {
+        let first = SongChart.Section(name: "Intro", lyrics: "Count in")
+        let last = SongChart.Section(name: "Verse", chords: [.init(symbol: "1", beats: 4)])
+        var draft = SongChartDraft(chart: SongChart(sections: [first, last]), defaultDuration: 4)
+        draft.remove()
+        XCTAssertEqual(draft.sectionID, last.id)
+        XCTAssertTrue(draft.chart.sections.last!.isTitleOnly)
+        draft.remove()
+        XCTAssertEqual(draft.sectionID, first.id)
+        draft.remove()
+        XCTAssertEqual(draft.chart.sections, [first])
+        draft.undo()
+        XCTAssertEqual(draft.sectionID, last.id)
+        XCTAssertEqual(draft.chart.sections.count, 2)
+        XCTAssertFalse(SongChart.Section(name: "Pause", bpm: 70).isTitleOnly)
+    }
+
     @MainActor private func clean(_ body: (MetronomeModel) throws -> Void) rethrows {
         let d = UserDefaults.standard
-        let keys = ["songLibraryStore", "setlists", "activeSetlistID", "selectedSongID", "rhythm", "presets", "selectedPresetID"]
+        let keys = ["songLibraryStore", "setlists", "activeSetlistID", "selectedSongID", "rhythm", "presets", "selectedPresetID", "recentSongIDs"]
         let saved = keys.map { d.object(forKey: $0) }
         for key in keys { d.removeObject(forKey: key) }
         defer { for (k, v) in zip(keys, saved) { d.set(v, forKey: k) } }
         let model = MetronomeModel(); defer { model.stop() }
         try body(model)
+    }
+    @MainActor func testLibraryNameReservedOnlyForSetlists() throws {
+        try clean { model in
+            XCTAssertNotNil(model.createLibrarySong("Song Library", rhythm: Rhythm()))
+            XCTAssertNil(model.addSetlist("  SONG library  "))
+            XCTAssertNil(model.saveSetlist(id: nil, name: "歌曲库", songIDs: []))
+            let id = try XCTUnwrap(model.addSetlist("Practice"))
+            model.renameSetlist("歌曲庫", in: id)
+            XCTAssertEqual(model.activeSetlist?.name, "Practice")
+            XCTAssertNil(model.saveSetlist(id: id, name: "Song Library", songIDs: []))
+        }
+    }
+    @MainActor func testLibrarySortPreservesAdditionsAndSetlistOrder() throws {
+        try clean { _ in
+            let first = SavedPreset(name: "Track 10", rhythm: Rhythm())
+            let second = SavedPreset(name: "Track 2", rhythm: Rhythm())
+            let oldStore = SongLibraryStore(songs: [first, second], lists: [
+                .init(id: UUID(), name: "Gig", songIDs: [second.id, first.id])
+            ])
+            UserDefaults.standard.set(try JSONEncoder().encode(oldStore), forKey: "songLibraryStore")
+            let model = MetronomeModel()
+            XCTAssertEqual(model.sortedLibrary(.added).map(\.id), [second.id, first.id])
+            XCTAssertEqual(model.sortedLibrary(.title).map(\.id), [second.id, first.id])
+            let third = try XCTUnwrap(model.createLibrarySong("Encore", rhythm: Rhythm()))
+            model.moveLibrarySong(third, to: 0)
+            model.loadStandaloneSong(first.id)
+            model.loadStandaloneSong(second.id)
+            model.loadStandaloneSong(first.id)
+            let restored = MetronomeModel()
+            XCTAssertEqual(restored.sortedLibrary(.custom).map(\.id), [third, first.id, second.id])
+            XCTAssertEqual(restored.sortedLibrary(.added).map(\.id), [third, second.id, first.id])
+            XCTAssertEqual(restored.sortedLibrary(.opened).map(\.id), [first.id, second.id, third])
+            XCTAssertEqual(restored.setlists.first?.songs.map(\.id), [second.id, first.id])
+            restored.deleteLibrarySong(first.id)
+            XCTAssertEqual(restored.sortedLibrary(.opened).map(\.id), [second.id, third])
+            XCTAssertEqual(restored.sortedLibrary(.added).map(\.id), [third, second.id])
+        }
+    }
+
+    @MainActor func testLegacyDuplicateSongNamesKeepTheirContentAndMembership() throws {
+        try clean { _ in
+            let original = SavedPreset(name: "简单爱", rhythm: Rhythm(), notes: "Original")
+            let imported = SavedPreset(name: "简单爱", rhythm: Rhythm(), notes: "Alternate arrangement",
+                                       chart: SongChart(sections: [.init(name: "Chorus")]))
+            let existingSuffix = SavedPreset(name: "简单爱 (2)", rhythm: Rhythm())
+            let listID = UUID()
+            let old = SongLibraryStore(songs: [original, imported, existingSuffix],
+                                       lists: [.init(id: listID, name: "Rehearsal", songIDs: [imported.id, original.id])])
+            UserDefaults.standard.set(try JSONEncoder().encode(old), forKey: "songLibraryStore")
+            let model = MetronomeModel()
+            XCTAssertEqual(model.songLibrary.map(\.name), ["简单爱", "简单爱 (3)", "简单爱 (2)"])
+            XCTAssertEqual(model.setlists.first?.songs.map(\.id), [imported.id, original.id])
+            XCTAssertEqual(model.setlists.first?.songs.first?.name, "简单爱 (3)")
+            XCTAssertEqual(model.songLibrary[1].notes, imported.notes)
+            XCTAssertEqual(model.songLibrary[1].chart, imported.chart)
+            XCTAssertNil(model.createLibrarySong(" 简单爱 ", rhythm: Rhythm()))
+            model.editSong(imported.id, name: "简单爱", bpm: 120)
+            XCTAssertEqual(model.songLibrary[1].name, "简单爱 (3)")
+            let storedData = try XCTUnwrap(UserDefaults.standard.data(forKey: "songLibraryStore"))
+            let stored = try JSONDecoder().decode(SongLibraryStore.self, from: storedData)
+            XCTAssertEqual(stored.songs.map(\.name), model.songLibrary.map(\.name))
+            XCTAssertEqual(stored.lists.first?.songIDs, [imported.id, original.id])
+            XCTAssertNotNil(model.createLibrarySong("Wonderwall", rhythm: Rhythm()))
+            XCTAssertNil(model.createLibrarySong(" wonderwall ", rhythm: Rhythm()))
+        }
+    }
+
+    @MainActor func testSongFileRoundTripPreservesAuthoredChartAndCreatesIndependentCopy() throws {
+        try clean { model in
+            let first = SongChart.Chord(symbol: "1", beats: 3)
+            let second = SongChart.Chord(symbol: "5", beats: 1, keyChange: .init(tonic: 7))
+            let section = SongChart.Section(name: "Intro", chords: [first, second], lyrics: "Count softly",
+                                            rowRepeats: ["0": 2], lineBreaks: [first.id, second.id])
+            let chart = SongChart(tonic: 2, sections: [section], prefersChordNames: true, capo: 2, prefersCapoShapes: true)
+            var rhythm = Rhythm()
+            rhythm.bpm = 87
+            rhythm.beats = 7
+            rhythm.denominator = 8
+            rhythm.grouping = [2, 2, 3]
+            rhythm.subdivision = 2
+            let notes = "Watch the drummer.\nHold the last chord."
+            let title = "Intro / Rehearsal"
+            let originalID = try XCTUnwrap(model.createLibrarySong(title, rhythm: rhythm, notes: notes, chart: chart))
+            let original = try XCTUnwrap(model.songLibrary.first)
+
+            let file = try SongShareFile(original).temporaryFile()
+            defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+            XCTAssertEqual(file.pathExtension, "metronome-song")
+            XCTAssertEqual(file.lastPathComponent, "Intro Rehearsal.metronome-song")
+            let decoded = try SongShareFile.read(from: file)
+            let copyID = try XCTUnwrap(model.createLibrarySong(model.availableSongName(decoded.name), rhythm: decoded.rhythm, notes: decoded.notes, chart: decoded.chart))
+            XCTAssertNotEqual(copyID, originalID)
+            XCTAssertNil(model.selectedSongID)
+            XCTAssertFalse(model.playing)
+            XCTAssertEqual(model.songLibrary.first, original)
+            let copy = try XCTUnwrap(model.songLibrary.last)
+            XCTAssertEqual(copy.name, title + " (2)")
+            XCTAssertEqual(copy.rhythm, rhythm.performanceCopy)
+            XCTAssertEqual(copy.notes, notes)
+            XCTAssertEqual(copy.chart, chart)
+            XCTAssertEqual(SongChart.rows(try XCTUnwrap(copy.chart?.sections.first), beatsPerBar: 7).count, 2)
+
+            let withoutChart = SavedPreset(name: "Notes only", rhythm: rhythm, notes: notes)
+            let notesOnly = try SongShareFile.decode(JSONEncoder().encode(SongShareFile(withoutChart)))
+            XCTAssertNil(notesOnly.chart)
+            XCTAssertEqual(notesOnly.notes, notes)
+            XCTAssertThrowsError(try SongShareFile.decode(Data("not a song".utf8)))
+            var duplicateChart = chart
+            duplicateChart.sections[0].chords.append(first)
+            let duplicate = SavedPreset(name: title, rhythm: rhythm, chart: duplicateChart)
+            XCTAssertThrowsError(try SongShareFile.decode(JSONEncoder().encode(SongShareFile(duplicate))))
+        }
     }
     @MainActor func testCatalogReorderPersistsWithoutChangingSetlistsOrPlayback() throws {
         try clean { m in
@@ -54,6 +211,12 @@ final class PerformanceTests: XCTestCase {
             XCTAssertEqual(m.bpm, 91)
             XCTAssertEqual(m.setlists.first { $0.id == friday }?.songs.first?.rhythm.bpm, 91)
             XCTAssertEqual(m.setlists.first { $0.id == saturday }?.songs.first?.rhythm.bpm, 91)
+            m.updateSongChart(song.id, chart: SongChart())
+            m.editSong(song.id, name: song.name, bpm: 91)
+            XCTAssertNotNil(m.currentSong?.chart)
+            m.editSong(song.id, name: song.name, rhythm: m.rhythm, chart: nil)
+            XCTAssertTrue(m.setlists.allSatisfy { $0.songs.first?.chart == nil })
+            XCTAssertNil(MetronomeModel().songLibrary.first?.chart)
             m.deleteSong(song.id)
             XCTAssertEqual(m.selectedSongID, song.id); XCTAssertNil(m.activeSetlist)
             XCTAssertTrue(m.setlists.first { $0.id == saturday }!.songs.isEmpty)

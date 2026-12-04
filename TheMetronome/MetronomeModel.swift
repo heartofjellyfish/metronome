@@ -12,8 +12,17 @@ final class AudioMailbox {
     var configRevision = 0
     var audition: Rhythm?
     var auditionRevision = 0
+    var sectionCue: (index: Int, revision: Int)?
+    private var cueRevision = 0
     func set(_ value: Rhythm) { lock.lock(); config = value; configRevision += 1; audition = nil; auditionRevision += 1; lock.unlock() }
     func preview(_ value: Rhythm?) { lock.lock(); audition = value; auditionRevision += 1; lock.unlock() }
+    func cueSection(_ index: Int) -> Int {
+        lock.lock(); defer { lock.unlock() }
+        cueRevision += 1
+        sectionCue = (index, cueRevision)
+        return cueRevision
+    }
+    func clearSectionCue() { lock.lock(); sectionCue = nil; lock.unlock() }
 }
 
 final class MetronomeAudio {
@@ -25,20 +34,26 @@ final class MetronomeAudio {
     private var suspended: AudioTimeline?
     private final class AudioTimeline {
         let clock: SampleClock
+        let sectional: SectionalChartClock?
         var renderedThrough = ProcessInfo.processInfo.systemUptime
         var rendered = false
-        init(_ clock: SampleClock) { self.clock = clock }
+        init(_ clock: SampleClock, sectional: SectionalChartClock?) {
+            self.clock = clock
+            self.sectional = sectional
+        }
     }
     func suspend() {
         engine.stop() // The render callback has finished before copying its clock.
         if let timeline, timeline.rendered {
-            let saved = AudioTimeline(timeline.clock.copy(atRate: timeline.clock.rate))
+            let clock = timeline.clock.copy(atRate: timeline.clock.rate)
+            let saved = AudioTimeline(clock, sectional: timeline.sectional?.copy(with: clock))
             saved.renderedThrough = timeline.renderedThrough; saved.rendered = true; suspended = saved
         }
         stop(deactivate: false, discardTimeline: false)
     }
 
-    func start(_ rhythm: Rhythm, previewBars: Int? = nil, resuming: Bool = false, exclusive: Bool = false, audible: Bool = true) throws {
+    func start(_ rhythm: Rhythm, previewBars: Int? = nil, resuming: Bool = false, exclusive: Bool = false, audible: Bool = true,
+               chart: ChartPlayback? = nil, chartAnchor: Int = 0, savedBPM: Int? = nil) throws {
         let saved = resuming ? suspended : nil
         stop(deactivate: false)
 
@@ -58,16 +73,20 @@ final class MetronomeAudio {
         var thirdVoiceIndex = 0
         let crossAcoustic = AcousticRenderer(library: acousticLibrary!, takeSeed: UInt64.random(in: .min ... .max))
         let clock = saved?.clock.copy(atRate: rate) ?? SampleClock(rate: rate)
+        let sectional = saved?.sectional?.copy(with: clock) ?? chart.map {
+            SectionalChartClock(playback: $0, base: rhythm, savedBPM: savedBPM ?? rhythm.bpm, anchor: chartAnchor, clock: clock)
+        }
         var resumeReference: TimeInterval?
-        if let saved {
+        if let saved, sectional == nil {
             let now = ProcessInfo.processInfo.systemUptime
             // Catch up a long interruption off the realtime thread. The first callback
             // only aligns the short graph-start interval using the render host timestamp.
             clock.skip(seconds: max(0, now - saved.renderedThrough))
             resumeReference = now; clock.update(rhythm)
-        } else { clock.reset(rhythm, barLimit: previewBars) }
-        let timeline = AudioTimeline(clock); self.timeline = timeline
-        var alignOnFirstRender = saved != nil
+        } else if sectional == nil { clock.reset(rhythm, barLimit: previewBars) }
+        let timeline = AudioTimeline(clock, sectional: sectional); self.timeline = timeline
+        var alignOnFirstRender = resumeReference != nil
+        if !resuming { mailbox.clearSectionCue() }
         mailbox.set(rhythm)
         var voices = (ClickVoice(), ClickVoice(), ClickVoice(), ClickVoice())
         var voiceIndex = 0
@@ -87,8 +106,19 @@ final class MetronomeAudio {
                 alignOnFirstRender = false
             }
             if box.lock.try() {
-                if configRevision != box.configRevision { clock.update(box.config); configRevision = box.configRevision; restoreAfterAudition = nil }
-                if auditionRevision != box.auditionRevision {
+                if let sectional {
+                    if configRevision != box.configRevision {
+                        sectional.updateTempo(box.config.bpm)
+                        configRevision = box.configRevision
+                    }
+                    if let cue = box.sectionCue {
+                        sectional.cue(cue.index, revision: cue.revision)
+                        box.sectionCue = nil
+                    }
+                } else if configRevision != box.configRevision {
+                    clock.update(box.config); configRevision = box.configRevision; restoreAfterAudition = nil
+                }
+                if sectional == nil, auditionRevision != box.auditionRevision {
                     auditionRevision = box.auditionRevision
                     if let candidate = box.audition {
                         restoreAfterAudition = box.config
@@ -108,10 +138,10 @@ final class MetronomeAudio {
                 if let restore = restoreAfterAudition, clock.nextTickIsDue, clock.tick + 1 >= auditionEndTick {
                     clock.update(restore); restoreAfterAudition = nil
                 }
-                if let (event, strength) = clock.advance() {
+                let tick = sectional == nil ? clock.advance() : sectional?.advance()
+                if let (event, strength) = tick {
                     var timedEvent = event
                     timedEvent.renderTime = bufferStart + Double(frame) / rate
-                    timedEvent.cycleDuration = clock.rhythm.polySeconds
                     latest = timedEvent; serial += 1
                     if strength > 0 && !(clock.rhythm.crossCount > 0 && clock.rhythm.polyrhythmPrimaryMuted == true) {
                         voices.0.chokeHat(); voices.1.chokeHat(); voices.2.chokeHat(); voices.3.chokeHat()
@@ -163,10 +193,18 @@ final class MetronomeAudio {
         }
         source = node; engine.attach(node)
         engine.connect(node, to: engine.mainMixerNode, format: format)
-        engine.mainMixerNode.outputVolume = audible ? 1 : 0
+        setAudible(audible)
         engine.prepare(); try engine.start()
     }
-    func setAudible(_ enabled: Bool) { engine.mainMixerNode.outputVolume = enabled ? 1 : 0 }
+    func setAudible(_ enabled: Bool) {
+        #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["METRONOME_SILENT_QA"] == "1" {
+            engine.mainMixerNode.outputVolume = 0
+            return
+        }
+        #endif
+        engine.mainMixerNode.outputVolume = enabled ? 1 : 0
+    }
     func stop(deactivate: Bool = true, discardTimeline: Bool = true) {
         engine.stop()
         if let source { engine.detach(source) }
@@ -183,6 +221,7 @@ struct SavedPreset: Identifiable, Codable, Equatable {
     var name: String
     var rhythm: Rhythm
     var notes: String? = nil
+    var chart: SongChart? = nil
 }
 
 struct SongSetlist: Identifiable, Codable {
@@ -197,6 +236,16 @@ struct SongLibraryStore: Codable {
     var version = 1
     var songs: [SavedPreset]
     var lists: [List]
+    var additionOrder: [UUID]? = nil
+}
+
+enum SongLibrarySort: String, CaseIterable {
+    case custom = "Custom order"
+    case opened = "Recently opened"
+    case added = "Recently added"
+    case title = "Song name"
+
+    static let preference = "songLibrary.sort"
 }
 
 /// Beat updates affect only views which read the current beat or running tempo.
@@ -207,7 +256,16 @@ struct SongLibraryStore: Codable {
 @MainActor
 final class MetronomeModel: ObservableObject {
     var trainingBaseline: Rhythm?
-    @Published var rhythm: Rhythm { didSet { audio.mailbox.set(playbackRhythm); save(); if playing { updateNowPlaying() } } }
+    @Published var rhythm: Rhythm {
+        didSet {
+            if sectionalBase == nil, oldValue.beats != rhythm.beats || oldValue.denominator != rhythm.denominator {
+                chartSession = LiveChartSession()
+            }
+            audio.mailbox.set(playbackRhythm)
+            save()
+            if playing { updateNowPlaying() }
+        }
+    }
     @Published var keepLiveScreenAwake = true {
         didSet {
             UserDefaults.standard.set(keepLiveScreenAwake, forKey: "keepLiveScreenAwake")
@@ -231,6 +289,17 @@ final class MetronomeModel: ObservableObject {
     @Published var haptics = true { didSet { UserDefaults.standard.set(haptics, forKey: "haptics") } }
     @Published var soundEnabled = true { didSet { audio.setAudible(soundEnabled) } }
     @Published private(set) var playing = false
+    @Published private(set) var chartSession = LiveChartSession()
+    @Published private(set) var sectionalCueIndex: Int?
+    private var sectionalCueRevision: Int?
+    private var playingChart: SongChart?
+    private var sectionalBase: Rhythm?
+    private var heldSectionEvent: ClockEvent?
+    private(set) var chartPlaybackRun = 0
+    private(set) var heldChartClock: Double?
+    @Published var liveChartLayout: LiveChartLayout {
+        didSet { UserDefaults.standard.set(liveChartLayout.rawValue, forKey: "liveChartLayout") }
+    }
     @Published private(set) var interrupted = false
     let pedal = PedalControl()
     private var resumeAfterInterruption = false
@@ -239,6 +308,37 @@ final class MetronomeModel: ObservableObject {
     private var divisionAudition: Rhythm?
     private var playbackRhythm: Rhythm {
         divisionAudition.map { rhythm.withDivision(from: $0) } ?? rhythm
+    }
+    var performanceChart: SongChart? {
+        guard selectedSongID != nil else { return nil }
+        let saved = currentSong?.chart
+        if transportActive || needsManualResume || heldSectionEvent != nil,
+           playingChart?.hasSectionTiming == true || saved?.hasSectionTiming == true {
+            return playingChart
+        }
+        return saved
+    }
+    var chartBaseRhythm: Rhythm { sectionalBase ?? rhythm }
+    var sectionEvent: ClockEvent? { playing ? event : heldSectionEvent }
+    var performanceRhythm: Rhythm {
+        if selectedSongID != nil, let resolved = sectionEvent?.section?.rhythm { return resolved }
+        if let chart = performanceChart, chart.hasSectionTiming,
+           let first = chart.sections.first(where: { !$0.chords.isEmpty }) {
+            var result = first.rhythm(inheriting: chartBaseRhythm)
+            if first.bpm != nil, let stored = currentSong?.rhythm.bpm {
+                result.bpm = min(300, max(20, result.bpm + rhythm.bpm - stored))
+            }
+            return result
+        }
+        return rhythm
+    }
+
+    private func resetChartPosition() {
+        guard !transportActive || sectionalBase == nil && performanceChart?.hasSectionTiming != true else { return }
+        chartSession = LiveChartSession()
+        sectionalBase = nil
+        heldSectionEvent = nil
+        heldChartClock = nil
     }
     func auditionDivision(_ value: Rhythm?) {
         divisionAudition = value
@@ -258,25 +358,37 @@ final class MetronomeModel: ObservableObject {
     var presetCaption: String {
         if let list = activeSetlist { return currentSong.map { $0.name + " · " + list.name } ?? list.name }
         if let song = currentSong { return song.name }
-        guard let index = presets.firstIndex(where: { $0.id == selectedPresetID }) else { return L10n.text("PRESETS / SAVE A RHYTHM") }
+        guard let index = presets.firstIndex(where: { $0.id == selectedPresetID }) else { return L10n.text("PRESETS") }
         return presets[index].name
     }
     func isCurrentPreset(_ preset: SavedPreset) -> Bool {
         var saved = preset.rhythm; saved.sanitize()
         return preset.id == selectedPresetID && saved == rhythm
     }
+    private var additionOrder: [UUID] = []
     @Published private(set) var songLibrary: [SavedPreset] = []
     @Published var setlists: [SongSetlist] = [] { didSet { persistSetlists() } }
     @Published var activeSetlistID: UUID? { didSet { UserDefaults.standard.set(activeSetlistID?.uuidString, forKey: "activeSetlistID") } }
     @Published private(set) var selectedSongID: UUID? { didSet { UserDefaults.standard.set(selectedSongID?.uuidString, forKey: "selectedSongID") } }
     var activeSetlist: SongSetlist? { setlists.first { $0.id == activeSetlistID } }
     var currentSong: SavedPreset? { songLibrary.first { $0.id == selectedSongID } }
+    private static let libraryNames = Set((Bundle.main.localizations.compactMap { language in
+        Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:))?.localizedString(forKey: "Song library", value: nil, table: nil)
+    } + ["Song Library"]).map { $0.lowercased() })
+
+    static func reservedSetlistName(_ name: String) -> Bool {
+        libraryNames.contains(name.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ").lowercased())
+    }
     @discardableResult func addSetlist(_ name: String, activate: Bool = true) -> UUID? {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return nil }
+        guard !name.isEmpty, !Self.reservedSetlistName(name) else { return nil }
         let list = SongSetlist(name: name)
         setlists.append(list)
-        if activate { activeSetlistID = list.id; selectedSongID = nil }
+        if activate {
+            if sectionalBase != nil { stop(); resetChartPosition() }
+            activeSetlistID = list.id
+            selectedSongID = nil
+        }
         return list.id
     }
     @discardableResult func duplicateSetlist(_ id: UUID) -> UUID? {
@@ -286,7 +398,8 @@ final class MetronomeModel: ObservableObject {
     }
     func renameSetlist(_ name: String, in target: UUID? = nil) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, let index = setlists.firstIndex(where: { $0.id == (target ?? activeSetlistID) }) else { return }
+        guard !name.isEmpty, !Self.reservedSetlistName(name),
+              let index = setlists.firstIndex(where: { $0.id == (target ?? activeSetlistID) }) else { return }
         setlists[index].name = name
     }
     func deleteActiveSetlist() {
@@ -304,11 +417,55 @@ final class MetronomeModel: ObservableObject {
         value.bpm = bpm; value.sanitize()
         setlists[index].songs.append(SavedPreset(name: name, rhythm: value, notes: notes))
     }
+    private static func songNameKey(_ name: String) -> String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+            .folding(options: .caseInsensitive, locale: Locale(identifier: "en_US_POSIX"))
+            .precomposedStringWithCanonicalMapping
+    }
+
+    func songNameIsTaken(_ name: String, excluding id: UUID? = nil) -> Bool {
+        let key = Self.songNameKey(name)
+        return songLibrary.contains { $0.id != id && Self.songNameKey($0.name) == key }
+    }
+
+    func availableSongName(_ name: String) -> String {
+        Self.availableSongName(name, occupied: Set(songLibrary.map { Self.songNameKey($0.name) }))
+    }
+
+    private static func availableSongName(_ name: String, occupied: Set<String>) -> String {
+        let base = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard occupied.contains(songNameKey(base)) else { return base }
+        var number = 2
+        while occupied.contains(songNameKey("\(base) (\(number))")) { number += 1 }
+        return "\(base) (\(number))"
+    }
+
+    private func restoreUniqueSongNames() {
+        var occupied = Set(songLibrary.map { Self.songNameKey($0.name) })
+        var seen = Set<String>()
+        var renamed: [UUID: SavedPreset] = [:]
+        for index in songLibrary.indices {
+            var song = songLibrary[index]
+            guard !seen.insert(Self.songNameKey(song.name)).inserted else { continue }
+            song.name = Self.availableSongName(song.name, occupied: occupied)
+            occupied.insert(Self.songNameKey(song.name))
+            songLibrary[index] = song
+            renamed[song.id] = song
+        }
+        guard !renamed.isEmpty else { return }
+        setlists = setlists.map { list in
+            var updated = list
+            updated.songs = list.songs.map { renamed[$0.id] ?? $0 }
+            return updated
+        }
+        persistSetlists()
+    }
+
     /// Library entries can exist independently of a setlist.
-    @discardableResult func createLibrarySong(_ name: String, rhythm value: Rhythm, notes: String? = nil) -> UUID? {
+    @discardableResult func createLibrarySong(_ name: String, rhythm value: Rhythm, notes: String? = nil, chart: SongChart? = nil, id: UUID = UUID()) -> UUID? {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return nil }
-        let song = SavedPreset(name: name, rhythm: value.performanceCopy, notes: notes)
+        guard !name.isEmpty, !songNameIsTaken(name), !songLibrary.contains(where: { $0.id == id }) else { return nil }
+        let song = SavedPreset(id: id, name: name, rhythm: value.performanceCopy, notes: notes, chart: chart)
         songLibrary.append(song)
         persistSetlists()
         return song.id
@@ -328,6 +485,14 @@ final class MetronomeModel: ObservableObject {
         return ids.compactMap { remaining.removeValue(forKey: $0) }
             + songLibrary.filter { remaining[$0.id] != nil }
     }
+    func sortedLibrary(_ sort: SongLibrarySort) -> [SavedPreset] {
+        switch sort {
+        case .custom: return songLibrary
+        case .opened: return librarySongs(inOrder: recentSongIDs)
+        case .added: return librarySongs(inOrder: Array(additionOrder.reversed()))
+        case .title: return songLibrary.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        }
+    }
     func saveLibraryOrder(_ ids: [UUID]) {
         let ordered = librarySongs(inOrder: ids)
         guard !ordered.elementsEqual(songLibrary, by: { $0.id == $1.id }) else { return }
@@ -337,17 +502,18 @@ final class MetronomeModel: ObservableObject {
     /// Permanent deletion removes every membership. UI must confirm this explicitly.
     func deleteLibrarySong(_ id: UUID) {
         guard songLibrary.contains(where: { $0.id == id }) else { return }
-        if selectedSongID == id { stop(); selectedSongID = nil }
+        if selectedSongID == id { stop(); resetChartPosition(); selectedSongID = nil }
         // Remove references first so persistence cannot fold the deleted song back in.
         setlists = setlists.map { list in var copy = list; copy.songs.removeAll { $0.id == id }; return copy }
         songLibrary.removeAll { $0.id == id }
+        UserDefaults.standard.set(recentSongIDs.filter { $0 != id }.map(\.uuidString), forKey: "recentSongIDs")
         persistSetlists()
     }
     /// Import a preset as a new independent song. The original preset stays unchanged.
     func importPreset(_ preset: SavedPreset, into target: UUID? = nil) {
         guard let index = setlists.firstIndex(where: { $0.id == (target ?? activeSetlistID) }) else { return }
         let value = preset.rhythm.performanceCopy
-        setlists[index].songs.append(SavedPreset(name: preset.name, rhythm: value))
+        setlists[index].songs.append(SavedPreset(name: availableSongName(preset.name), rhythm: value))
     }
     func editSong(_ id: UUID, name: String, bpm: Int) {
         guard var song = songLibrary.first(where: { $0.id == id }) else { return }
@@ -356,10 +522,16 @@ final class MetronomeModel: ObservableObject {
     }
     /// Songs are shared objects. Lists only store their order and membership.
     func editSong(_ id: UUID, name: String, rhythm value: Rhythm, notes: String? = nil, membershipChanges: [UUID: Bool] = [:]) {
+        guard let song = songLibrary.first(where: { $0.id == id }) else { return }
+        editSong(id, name: name, rhythm: value, notes: notes, membershipChanges: membershipChanges, chart: song.chart)
+    }
+    func editSong(_ id: UUID, name: String, rhythm value: Rhythm, notes: String? = nil, membershipChanges: [UUID: Bool] = [:], chart: SongChart?) {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty, let index = songLibrary.firstIndex(where: { $0.id == id }) else { return }
-        let updated = SavedPreset(id: id, name: clean, rhythm: value.performanceCopy, notes: notes ?? songLibrary[index].notes)
+        guard !clean.isEmpty, !songNameIsTaken(clean, excluding: id),
+              let index = songLibrary.firstIndex(where: { $0.id == id }) else { return }
+        let updated = SavedPreset(id: id, name: clean, rhythm: value.performanceCopy, notes: notes ?? songLibrary[index].notes, chart: chart)
         let preserveLiveTempo = liveTempoSongID == id && updated.rhythm.bpm == songLibrary[index].rhythm.bpm
+        if selectedSongID == id, updated.chart != songLibrary[index].chart { resetChartPosition() }
         songLibrary[index] = updated
         setlists = setlists.map { list in
             var copy = list
@@ -381,6 +553,17 @@ final class MetronomeModel: ObservableObject {
             updateNowPlaying()
         }
     }
+    /// Saving a chart updates shared songs without touching the running audio clock or live tempo.
+    func updateSongChart(_ id: UUID, chart: SongChart) {
+        guard let index = songLibrary.firstIndex(where: { $0.id == id }) else { return }
+        if selectedSongID == id, chart != songLibrary[index].chart { resetChartPosition() }
+        songLibrary[index].chart = chart
+        setlists = setlists.map { list in
+            var copy = list
+            if let index = copy.songs.firstIndex(where: { $0.id == id }) { copy.songs[index].chart = chart }
+            return copy
+        }
+    }
     func addExistingSong(_ id: UUID, to target: UUID? = nil) {
         guard let song = songLibrary.first(where: { $0.id == id }),
               let list = setlists.firstIndex(where: { $0.id == (target ?? activeSetlistID) }),
@@ -391,7 +574,11 @@ final class MetronomeModel: ObservableObject {
         setlists.filter { list in list.songs.contains { $0.id == id } }
     }
     func adjustCurrentSongTempo(_ bpm: Int) {
-        setBPM(bpm, live: true)
+        if performanceChart?.hasSectionTiming == true {
+            setBPM(rhythm.bpm + bpm - performanceRhythm.bpm, live: true)
+        } else {
+            setBPM(bpm, live: true)
+        }
     }
     func moveSong(_ id: UUID, by offset: Int, in target: UUID? = nil) {
         guard let list = setlists.first(where: { $0.id == (target ?? activeSetlistID) }),
@@ -412,9 +599,28 @@ final class MetronomeModel: ObservableObject {
         setlists[index].songs.removeAll { $0.id == id }
         if activeSetlistID == listID && selectedSongID == id { activeSetlistID = nil }
     }
-    /// Explicit standalone context; never inherit the last setlist or pedal queue.
+    private var libraryQueue: [UUID] = []
+
+    func beginLibraryPerformance(_ id: UUID, order: [UUID], resume: Bool = false) {
+        guard order.contains(id) else { return }
+        if !(resume && activeSetlistID == nil && selectedSongID == id) { loadStandaloneSong(id) }
+        libraryQueue = order
+    }
+
+    func adjacentLibrarySong(_ offset: Int) -> SavedPreset? {
+        guard activeSetlistID == nil, let id = selectedSongID,
+              var index = libraryQueue.firstIndex(of: id) else { return nil }
+        index += offset
+        while libraryQueue.indices.contains(index) {
+            if let song = songLibrary.first(where: { $0.id == libraryQueue[index] }) { return song }
+            index += offset
+        }
+        return nil
+    }
+
     func loadStandaloneSong(_ id: UUID) {
         guard let song = songLibrary.first(where: { $0.id == id }) else { return }
+        libraryQueue = []
         activeSetlistID = nil
         loadSong(song)
     }
@@ -433,7 +639,7 @@ final class MetronomeModel: ObservableObject {
     /// Commit a list draft once. Resolve current catalog objects, not stale editor copies.
     @discardableResult func saveSetlist(id: UUID?, name: String, songIDs: [UUID]) -> UUID? {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return nil }
+        guard !name.isEmpty, !Self.reservedSetlistName(name) else { return nil }
         if let id, !setlists.contains(where: { $0.id == id }) { return nil }
         var seen = Set<UUID>()
         let catalog = Dictionary(songLibrary.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -446,9 +652,12 @@ final class MetronomeModel: ObservableObject {
         }
         return value.id
     }
+    private var recentSongIDs: [UUID] {
+        (UserDefaults.standard.stringArray(forKey: "recentSongIDs") ?? []).compactMap(UUID.init(uuidString:))
+    }
     var recentSongs: [SavedPreset] {
-        let ids = UserDefaults.standard.stringArray(forKey: "recentSongIDs") ?? []
-        return ids.compactMap { id in songLibrary.first { $0.id.uuidString == id } }
+        let catalog = Dictionary(uniqueKeysWithValues: songLibrary.map { ($0.id, $0) })
+        return recentSongIDs.compactMap { catalog[$0] }
     }
     func clearRecentSongHistory() {
         objectWillChange.send()
@@ -458,17 +667,22 @@ final class MetronomeModel: ObservableObject {
         guard let song = songLibrary.first(where: { $0.id == input.id }) else { return }
         if let target {
             guard setlists.contains(where: { $0.id == target && $0.songs.contains(where: { $0.id == song.id }) }) else { return }
+            libraryQueue = []
             activeSetlistID = target
         }
         var recent = UserDefaults.standard.stringArray(forKey: "recentSongIDs") ?? []
         recent.removeAll { $0 == song.id.uuidString }
         recent.insert(song.id.uuidString, at: 0)
-        UserDefaults.standard.set(Array(recent.prefix(20)), forKey: "recentSongIDs")
+        UserDefaults.standard.set(recent, forKey: "recentSongIDs")
         liveTempoSongID = nil
         if selectedSongID == song.id, rhythm == song.rhythm.performanceCopy { return }
         tapTempo = TapTempo()
         tapCount = 0
         let resume = playing; stop()
+        heldChartClock = nil
+        heldSectionEvent = nil
+        sectionalBase = nil
+        chartSession = LiveChartSession()
         let value = song.rhythm.performanceCopy
         selectedPresetID = nil; selectedSongID = song.id; rhythm = value
         if resume { start() }
@@ -481,9 +695,12 @@ final class MetronomeModel: ObservableObject {
         // Fold new/legacy list entries into the catalog, retaining songs removed from lists.
         var known = Set(songLibrary.map(\.id))
         for song in setlists.flatMap(\.songs) where known.insert(song.id).inserted { songLibrary.append(song) }
+        additionOrder.removeAll { !known.contains($0) }
+        var recorded = Set(additionOrder)
+        additionOrder.append(contentsOf: songLibrary.map(\.id).filter { recorded.insert($0).inserted })
         let store = SongLibraryStore(songs: songLibrary, lists: setlists.map {
             SongLibraryStore.List(id: $0.id, name: $0.name, songIDs: $0.songs.map(\.id))
-        })
+        }, additionOrder: additionOrder)
         if let data = try? JSONEncoder().encode(store) { UserDefaults.standard.set(data, forKey: "songLibraryStore") }
     }
     @Published var tapCount = 0
@@ -501,10 +718,12 @@ final class MetronomeModel: ObservableObject {
         var stored = defaults.data(forKey: "rhythm").flatMap { try? JSONDecoder().decode(Rhythm.self, from: $0) } ?? Rhythm()
         stored.sanitize(); rhythm = stored
         dark = defaults.bool(forKey: "dark")
+        liveChartLayout = defaults.string(forKey: "liveChartLayout").flatMap(LiveChartLayout.init(rawValue:)) ?? .full
         keepLiveScreenAwake = defaults.object(forKey: "keepLiveScreenAwake") as? Bool ?? true
         presets = defaults.data(forKey: "presets").flatMap { try? JSONDecoder().decode([SavedPreset].self, from: $0) } ?? []
         selectedPresetID = defaults.string(forKey: "selectedPresetID").flatMap(UUID.init(uuidString:))
         if let store = defaults.data(forKey: "songLibraryStore").flatMap({ try? JSONDecoder().decode(SongLibraryStore.self, from: $0) }) {
+            additionOrder = store.additionOrder ?? store.songs.map(\.id)
             songLibrary = store.songs
             let catalog = Dictionary(store.songs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             setlists = store.lists.map { SongSetlist(id: $0.id, name: $0.name, songs: $0.songIDs.compactMap { catalog[$0] }) }
@@ -512,6 +731,15 @@ final class MetronomeModel: ObservableObject {
             setlists = defaults.data(forKey: "setlists").flatMap { try? JSONDecoder().decode([SongSetlist].self, from: $0) } ?? []
             var seen = Set<UUID>()
             songLibrary = setlists.flatMap(\.songs).filter { seen.insert($0.id).inserted }
+            additionOrder = songLibrary.map(\.id)
+        }
+        for index in setlists.indices where Self.reservedSetlistName(setlists[index].name) {
+            let base = setlists[index].name
+            var suffix = 2
+            while setlists.contains(where: { $0.name.localizedCaseInsensitiveCompare("\(base) (\(suffix))") == .orderedSame }) {
+                suffix += 1
+            }
+            setlists[index].name = "\(base) (\(suffix))"
         }
         activeSetlistID = defaults.string(forKey: "activeSetlistID").flatMap(UUID.init(uuidString:))
         selectedSongID = defaults.string(forKey: "selectedSongID").flatMap(UUID.init(uuidString:))
@@ -537,6 +765,34 @@ final class MetronomeModel: ObservableObject {
             let chinese = Locale.preferredLanguages.first?.hasPrefix("zh") == true
             setlists = [SongSetlist(name: chinese ? "周六演出" : "Saturday", songs: [SavedPreset(name: "Gossip", rhythm: fast), SavedPreset(name: "男孩别哭", rhythm: slow), SavedPreset(name: "夜来香", rhythm: Rhythm())])]
             songLibrary = setlists.flatMap(\.songs)
+            #if targetEnvironment(simulator)
+            if ProcessInfo.processInfo.arguments.contains("--live-chart-journey") {
+                var liveRhythm = Rhythm()
+                liveRhythm.bpm = 80
+                let chart = SongChart(tonic: 0, sections: [
+                    .init(name: "Intro", chords: [.init(symbol: "1", beats: 2), .init(symbol: "2", beats: 2)],
+                          rowRepeats: ["0": 2]),
+                    .init(name: "Bridge", chords: [.init(symbol: "3", beats: 8)]),
+                    .init(name: "Rubato", chords: [.init(symbol: "4", beats: nil)]),
+                    .init(name: "Final chorus", chords: [
+                        .init(symbol: "5", beats: 8, keyChange: .init(tonic: 0, mode: .dorian)),
+                        .init(symbol: "6m", beats: 4)])
+                ], prefersChordNames: true)
+                let timed = SavedPreset(name: "Live chart rehearsal", rhythm: liveRhythm, notes: "Watch the ending.", chart: chart)
+                let notesOnly = SavedPreset(name: "Notes only", rhythm: liveRhythm, notes: "Capo 2.")
+                let longChart = SongChart(tonic: 0, sections: [
+                    "Intro", "Verse", "Pre-chorus", "Chorus", "Verse 2", "Chorus 2", "Bridge", "Outro"
+                ].map { name in
+                    SongChart.Section(name: name, chords: [
+                        .init(symbol: "1", beats: 2), .init(symbol: "5", beats: 2),
+                        .init(symbol: "6m", beats: 4), .init(symbol: "4", beats: 4), .init(symbol: "5", beats: 4)
+                    ])
+                }, prefersChordNames: true)
+                let long = SavedPreset(name: "Long chart rehearsal", rhythm: liveRhythm, notes: (["Watch the bridge."] + (1...24).map { "Cue \($0): watch the bandleader." }).joined(separator: "\n"), chart: longChart)
+                setlists = [SongSetlist(name: "Follow rehearsal", songs: [timed, notesOnly, long])]
+                songLibrary = setlists.flatMap(\.songs)
+            }
+            #endif
             if ProcessInfo.processInfo.arguments.contains("--many-setlists") {
                 setlists += (1...24).map { SongSetlist(name: "Tour \($0)", songs: songLibrary) }
                 defaults.set([setlists[0].id.uuidString: 3], forKey: "performedSetlists")
@@ -553,9 +809,11 @@ final class MetronomeModel: ObservableObject {
                 songLibrary = tracks
                 setlists = [SongSetlist(name: "载歌在谷歌手赛 2026", songs: tracks)]
             }
+            additionOrder = songLibrary.map(\.id)
             activeSetlistID = nil; selectedSongID = nil; selectedPresetID = nil
         }
         #endif
+        restoreUniqueSongNames()
         observers.append(NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
             let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
             let options = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
@@ -646,9 +904,9 @@ final class MetronomeModel: ObservableObject {
         case .tap:
             tap(live: true)
         case .faster:
-            adjustCurrentSongTempo(bpm + 1)
+            adjustCurrentSongTempo((performanceChart?.hasSectionTiming == true ? performanceRhythm.bpm : bpm) + 1)
         case .slower:
-            adjustCurrentSongTempo(bpm - 1)
+            adjustCurrentSongTempo((performanceChart?.hasSectionTiming == true ? performanceRhythm.bpm : bpm) - 1)
         case .next, .previous:
             if let list = activeSetlist {
                 let index = list.songs.firstIndex { $0.id == selectedSongID }
@@ -656,6 +914,7 @@ final class MetronomeModel: ObservableObject {
                 if list.songs.indices.contains(next) { loadSong(list.songs[next]) }
                 return
             }
+            if let song = adjacentLibrarySong(action == .next ? 1 : -1) { loadSong(song); return }
             guard currentSong == nil, !presets.isEmpty else { return }
             let index = presets.firstIndex { $0.id == selectedPresetID }
             let next = index.map { $0 + (action == .next ? 1 : -1) } ?? (action == .next ? 0 : presets.count - 1)
@@ -667,6 +926,7 @@ final class MetronomeModel: ObservableObject {
         if type == AVAudioSession.InterruptionType.began.rawValue {
             guard !interrupted else { return }
             interrupted = true; resumeAfterInterruption = playing
+            if playing { freezeChartClock() }
             if playing || previewTimer != nil { audio.suspend() }
             playing = false
             displayTimer?.invalidate(); displayTimer = nil; previewTimer?.invalidate()
@@ -683,7 +943,10 @@ final class MetronomeModel: ObservableObject {
         }
     }
 
-    var bpm: Int { playing && rhythm.ramp ? event?.bpm ?? rhythm.start : rhythm.bpm }
+    var bpm: Int {
+        if playing, let event, event.section != nil { return event.bpm }
+        return playing && rhythm.ramp ? event?.bpm ?? rhythm.start : rhythm.bpm
+    }
     var marking: String {
         switch bpm { case ..<40: return "GRAVE"; case ..<60: return "LARGO"; case ..<76: return "ADAGIO"; case ..<108: return "ANDANTE"; case ..<120: return "MODERATO"; case ..<168: return "ALLEGRO"; case ..<200: return "VIVACE"; default: return "PRESTO" }
     }
@@ -721,7 +984,25 @@ final class MetronomeModel: ObservableObject {
         releaseTunerAudio?()
         previewTimer?.invalidate()
         do {
-            try audio.start(playbackRhythm, resuming: resuming || needsManualResume, exclusive: !pedal.bindings.isEmpty, audible: soundEnabled); playing = true; needsManualResume = false; lastSerial = 0; event = nil
+            let continuing = resuming || needsManualResume
+            let pendingChart = continuing ? playingChart : currentSong?.chart
+            var session = chartSession
+            if !continuing { session.begin() }
+            let defaults = playbackRhythm
+            let plan = pendingChart.flatMap { $0.hasSectionTiming ? ChartPlayback($0, beatsPerBar: defaults.beats) : nil }
+                .flatMap { $0.entries.isEmpty ? nil : $0 }
+            let anchor = plan?.entries.indices.contains(session.anchor) == true ? session.anchor : 0
+            try audio.start(defaults, resuming: continuing, exclusive: !pedal.bindings.isEmpty, audible: soundEnabled,
+                            chart: plan, chartAnchor: anchor, savedBPM: currentSong?.rhythm.bpm)
+            if !continuing {
+                playingChart = pendingChart
+                sectionalBase = plan == nil ? nil : defaults
+                chartSession = session
+                chartPlaybackRun += 1
+                heldChartClock = nil
+                heldSectionEvent = nil
+            }
+            event = nil; lastSerial = 0; playing = true; needsManualResume = false
             if let song = currentSong {
                 UserDefaults.standard.set(song.id.uuidString, forKey: "lastPlayedLiveSongID")
                 UserDefaults.standard.set(activeSetlistID?.uuidString, forKey: "lastPlayedLiveSetlistID")
@@ -734,7 +1015,34 @@ final class MetronomeModel: ObservableObject {
             updateNowPlaying()
         } catch { audio.stop(); self.error = error.localizedDescription }
     }
+    func cueChart(to index: Int, at clock: Double?, beatsPerBar: Int) {
+        if playing, sectionalBase != nil {
+            sectionalCueIndex = index
+            sectionalCueRevision = audio.mailbox.cueSection(index)
+        } else {
+            chartSession.jump(to: index, at: clock, beatsPerBar: beatsPerBar)
+        }
+    }
+
+    private func advanceChartCue(at clock: Double) {
+        if let pending = chartSession.pending, clock >= pending.downbeat {
+            chartSession.advance(to: clock)
+        }
+    }
+
+    private func freezeChartClock() {
+        guard playing, let event, !event.countIn else { return }
+        let clock = event.chartUnits(at: ProcessInfo.processInfo.systemUptime, rhythm: event.section?.rhythm ?? rhythm)
+        heldChartClock = clock
+        heldSectionEvent = event.section == nil ? nil : event
+        if event.section == nil { advanceChartCue(at: clock) }
+    }
+
     func stop() {
+        freezeChartClock()
+        chartSession.stop()
+        sectionalCueIndex = nil
+        sectionalCueRevision = nil
         needsManualResume = false
         resumeAfterInterruption = false
         playing = false; displayTimer?.invalidate(); displayTimer = nil
@@ -747,11 +1055,22 @@ final class MetronomeModel: ObservableObject {
         box.lock.lock(); let e = box.event; let serial = box.serial; box.lock.unlock()
         guard serial != lastSerial else { return }
         let tempoChanged = event?.bpm != e?.bpm
+        let meterChanged = event?.section?.rhythm.beats != e?.section?.rhythm.beats
+            || event?.section?.rhythm.denominator != e?.section?.rhythm.denominator
         lastSerial = serial; event = e
-        if playing && tempoChanged { updateNowPlaying() }
+        if let cue = e?.section?.cue, cue == sectionalCueRevision {
+            sectionalCueIndex = nil
+            sectionalCueRevision = nil
+        }
+        if e?.section == nil, chartSession.pending != nil, let e, !e.countIn {
+            advanceChartCue(at: e.chartUnits(at: ProcessInfo.processInfo.systemUptime, rhythm: rhythm))
+        }
+        if playing && (tempoChanged || meterChanged) { updateNowPlaying() }
     }
     func tap(live: Bool = false, at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
-        if let bpm = tapTempo.record(at: time) { setBPM(bpm, live: live) }
+        if let bpm = tapTempo.record(at: time) {
+            if live { adjustCurrentSongTempo(bpm) } else { setBPM(bpm) }
+        }
         tapCount = tapTempo.count
         tickFeedback()
     }
@@ -806,6 +1125,7 @@ final class MetronomeModel: ObservableObject {
     func load(_ preset: SavedPreset) {
         activeSetlistID = nil; selectedSongID = nil
         let resume = playing; stop()
+        resetChartPosition()
         var value = preset.rhythm; value.sanitize(); rhythm = value; selectedPresetID = preset.id
         if resume { start() }
     }
@@ -817,6 +1137,7 @@ final class MetronomeModel: ObservableObject {
     }
     private func updateNowPlaying() {
         installRemoteCommands()
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = [MPMediaItemPropertyTitle: currentSong?.name ?? presets.first(where: { $0.id == selectedPresetID })?.name ?? "metronome, just cleaner", MPMediaItemPropertyArtist: "\(bpm) BPM · \(rhythm.beats)/\(rhythm.denominator)", MPNowPlayingInfoPropertyIsLiveStream: true, MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0]
+        let grid = performanceRhythm
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = [MPMediaItemPropertyTitle: currentSong?.name ?? presets.first(where: { $0.id == selectedPresetID })?.name ?? "metronome, just cleaner", MPMediaItemPropertyArtist: "\(bpm) BPM · \(grid.beats)/\(grid.denominator)", MPNowPlayingInfoPropertyIsLiveStream: true, MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0]
     }
 }

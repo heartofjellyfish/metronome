@@ -54,7 +54,10 @@ final class LiveModeUITests: XCTestCase {
         XCTAssertTrue(status.exists)
         XCTAssertEqual(status.frame, screenFrame)
         XCTAssertEqual(app.buttons["pedal-toggle"].frame.minY, keyFrame.minY, accuracy: 2)
-        XCTAssertEqual(app.buttons["pedal-toggle"].frame.size, keyFrame.size)
+        let pressedFrame = app.buttons["pedal-toggle"].frame
+        // The depressed key shifts by 1.6 pt. Accessibility rounds its bounds to screen pixels.
+        XCTAssertEqual(pressedFrame.width, keyFrame.width, accuracy: 0.5)
+        XCTAssertEqual(pressedFrame.height, keyFrame.height, accuracy: 0.5)
         let hint = app.staticTexts["pedal-hint"]
         XCTAssertTrue(hint.label.contains("Press your pedal"))
         XCTAssertTrue(status.frame.contains(hint.frame))
@@ -197,6 +200,7 @@ final class StageFeatureUITests: XCTestCase {
         reveal(app.buttons["song-tempo"], app); app.buttons["song-tempo"].tap()
         app.buttons["key-8"].tap(); app.buttons["key-6"].tap(); app.buttons["panelApply"].tap()
         reveal(app.buttons["save-song"], app); app.buttons["save-song"].tap()
+        app.alerts.buttons["confirm-shared-song-save"].firstMatch.tap()
         XCTAssertTrue(app.buttons["edit-song-Encore revised"].exists)
         reveal(app.images["drag-song-Encore revised"], app); app.images["drag-song-Encore revised"].press(forDuration: 0.8, thenDragTo: app.images["drag-song-Night drive"], withVelocity: .slow, thenHoldForDuration: 0.2)
         RunLoop.current.run(until: Date().addingTimeInterval(0.6))
@@ -335,9 +339,10 @@ final class OrganizationUITests: XCTestCase {
     func testCompactAndLargeTextControls() {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(fr)", "--light", "--settings", "--organization-ui-test"]
-        app.launch(); XCTAssertTrue(app.buttons["practice"].waitForExistence(timeout: 8))
+        app.launch(); XCTAssertTrue(app.buttons["all-sounds"].waitForExistence(timeout: 8))
         capture(app, "Compact settings French")
-        for id in ["practice", "settings-presets", "settings-setlists", "settings-pedal"] {
+        for id in ["all-sounds", "settings-count-in", "settings-pedal"] {
+            reveal(app.buttons[id], app)
             XCTAssertGreaterThanOrEqual(app.buttons[id].frame.height, 44)
         }
         reveal(app.buttons["settings-pedal"], app); app.buttons["settings-pedal"].tap()

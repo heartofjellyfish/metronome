@@ -103,9 +103,11 @@ struct PolyrhythmPanel: View {
     }
     private func ratio(_ a: Int, _ b: Int, _ c: Int) -> some View {
         let third = model.rhythm.polyrhythmThird == nil ? nil : c
+        let selected = upper == a && lower == b && model.rhythm.polyrhythmThird == third
         return Button { configure(a, b, third: third) } label: {
             Text(third.map { "\(a):\(b):\($0)" } ?? "\(a):\(b)").font(.system(size: 17, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 40)
-        }.buttonStyle(InstrumentSelectionButtonStyle(p: p, selected: false))
+        }.buttonStyle(InstrumentSelectionButtonStyle(p: p, selected: selected))
+            .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityIdentifier("polyrhythm-\(a)-\(b)")
     }
     private func lane(_ count: Int, index: Int) -> some View {

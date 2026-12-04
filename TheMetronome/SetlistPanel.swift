@@ -3,16 +3,23 @@ import UIKit
 
 struct SetlistPanel: View {
     @ObservedObject var model: MetronomeModel
+    @EnvironmentObject private var songFiles: SongFilePresenter
+    @State private var pickingSongFile = false
     let p: InstrumentPalette
     let close: () -> Void
     let startInSongLibrary: Bool
     let directSongAction: Bool
     @State private var browsingSetlistID: UUID?
+    @State private var openedFromSetlistBrowser = false
     @State private var editing = false
+    @AppStorage(SongLibrarySort.preference) private var librarySort = SongLibrarySort.custom
     @State private var editingLibrary = false
     @State private var managingSetlists = false
     @State private var setlistOrder: [UUID] = []
     @State private var libraryOrder: [UUID] = []
+    @State private var confirmingExit = false
+    @State private var membershipBaseline: [UUID: Bool] = [:]
+    @State private var confirmingMembershipExit = false
     @State private var creatingList = false
     @State private var listName = ""
     @State private var draftSongIDs: [UUID] = []
@@ -35,6 +42,8 @@ struct SetlistPanel: View {
     @State private var songToDelete: SavedPreset?
     @State private var deletingList: SongSetlist?
     @State private var removingSong: SavedPreset?
+    @State private var returnAnchor: ListBookmarks.Anchor?
+    @State private var libraryRevision = 0
     @State private var performing = false
     @FocusState private var namingList: Bool
 
@@ -60,12 +69,37 @@ struct SetlistPanel: View {
     }
     private var browsedList: SongSetlist? { model.setlists.first { $0.id == browsingSetlistID } }
     private var editingListRoot: Bool { editing && song == nil && !adding }
-    private var needsListName: Bool { listName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var needsListName: Bool { listName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || MetronomeModel.reservedSetlistName(listName) }
     private var choosingSong: Bool { adding && song == nil }
     private var libraryRoot: Bool { startInSongLibrary && song == nil }
     private var browsingDetail: Bool { browsedList != nil && !editing && song == nil && !adding }
     private var browsingEmptyList: Bool { browsingDetail && browsedList?.songs.isEmpty == true }
-    private var footerAddsSongs: Bool { editing || browsingEmptyList }
+    private var draftChanged: Bool {
+        if choosingSong { return !pendingSongIDs.isEmpty }
+        if editingLibrary {
+            let ids = model.songLibrary.map(\.id)
+            return libraryOrder.filter(Set(ids).contains) != ids.filter(Set(libraryOrder).contains)
+        }
+        if managingSetlists && atRoot {
+            let ids = model.setlists.map(\.id)
+            return setlistOrder.filter(Set(ids).contains) != ids.filter(Set(setlistOrder).contains)
+        }
+        guard editing else { return false }
+        return listName.trimmingCharacters(in: .whitespacesAndNewlines) != (creatingList ? "" : browsedList?.name ?? "")
+            || draftSongIDs != (creatingList ? [] : browsedList?.songs.map(\.id) ?? [])
+    }
+
+    private func leaveDraft() {
+        if managingSetlists && atRoot { managingSetlists = false; setlistOrder = [] }
+        else if editingLibrary { finishLibraryEditing(save: false) }
+        else if choosingSong {
+            if pickerOpenedFromBrowse { cancelList() }
+            finishPickingSongs()
+        } else { cancelList() }
+    }
+    private func requestDraftExit() {
+        if draftChanged { confirmingExit = true } else { leaveDraft() }
+    }
     private var title: String {
         if adding { return L10n.text("Add songs") }
         if editing { return L10n.text(creatingList ? "New setlist" : "Edit setlist") }
@@ -78,8 +112,8 @@ struct SetlistPanel: View {
                 VStack(spacing: 0) {
                     if song == nil {
                         header
-                        if compactTitle, let list = browsedList, browsingDetail || editingListRoot {
-                            Text(verbatim: editing ? listName : list.name)
+                        if compactTitle, browsedList != nil, editingListRoot {
+                            Text(verbatim: listName)
                                 .font(.title2.weight(.semibold))
                                 .lineLimit(2)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -92,7 +126,10 @@ struct SetlistPanel: View {
                         }
                     }
                     if libraryRoot {
-                        catalogSearch(library: libraryRoot).padding(.horizontal, 20)
+                        HStack(spacing: 8) {
+                            catalogSearch(library: true)
+                            if model.songLibrary.count > 1 { sortMenu }
+                        }.padding(.horizontal, 20)
                     }
                     Group {
                         if let song {
@@ -120,17 +157,15 @@ struct SetlistPanel: View {
                             VStack(alignment: .trailing, spacing: 12) {
                                 managedLibrary
                                 HStack {
-                                    if !editingLibrary && !model.songLibrary.isEmpty {
+                                    if editingLibrary {
+                                        Text(songCount(model.songLibrary.count)).font(.subheadline).foregroundStyle(p.muted)
+                                    } else {
                                         Button {
                                             dismissTextInput()
-                                            libraryOrder = model.songLibrary.map(\.id)
-                                            editingLibrary = true
+                                            pickingSongFile = true
                                         } label: {
-                                            Label("Edit", systemImage: "pencil")
-                                                .padding(.horizontal, 12).frame(minWidth: 88, minHeight: 44)
-                                        }.buttonStyle(HardwareButtonStyle(p: p)).accessibilityIdentifier("library-start-editing")
-                                    } else {
-                                        Text(songCount(model.songLibrary.count)).font(.subheadline).foregroundStyle(p.muted)
+                                            ActionIconLabel(title: "Import song", symbol: "square.and.arrow.down")
+                                        }.buttonStyle(HardwareButtonStyle(p: p)).accessibilityIdentifier("library-import-song")
                                     }
                                     Spacer(minLength: 16)
                                     newLibrarySongButton("library-new-song")
@@ -140,7 +175,8 @@ struct SetlistPanel: View {
                             ScrollView {
                                 VStack(alignment: .trailing, spacing: 12) {
                                     setlistNameInput
-                                    setlistActionButton
+                                    reservedNameHint
+                                    addSongsButton
                                 }.padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 16)
                             }
                             .scrollDismissesKeyboard(.immediately)
@@ -168,18 +204,13 @@ struct SetlistPanel: View {
                                             .foregroundStyle(p.dark ? Color(hex: 0xFFABA0) : Color(hex: 0x91362C))
                                             .padding(.horizontal, 12).frame(minHeight: 44)
                                     }.buttonStyle(HardwareButtonStyle(p: p)).accessibilityIdentifier("delete-setlist")
-                                } else if browsingEmptyList {
-                                    Button { beginEdit(new: false) } label: {
-                                        Label("Edit setlist", systemImage: "pencil")
-                                            .padding(.horizontal, 12).frame(minHeight: 44)
-                                    }.buttonStyle(HardwareButtonStyle(p: p)).accessibilityIdentifier("edit-setlist")
-                                } else if !creatingList || !draftSongIDs.isEmpty {
+                                } else if !browsingEmptyList {
                                     Text(songCount(editing ? draftSongIDs.count : browsedList?.songs.count ?? 0))
                                         .font(.subheadline).foregroundStyle(p.muted)
                                         .accessibilityIdentifier("setlist-count")
                                 }
                                 Spacer(minLength: 16)
-                                setlistActionButton
+                                if editing || browsingEmptyList { addSongsButton }
                             }
                         }.padding(.horizontal, 20).padding(.bottom, 16)
                     }
@@ -191,12 +222,20 @@ struct SetlistPanel: View {
                     .padding(.horizontal, 10).padding(.bottom, 7)
             }.foregroundStyle(p.ink)
         }
+        .discardAlert($confirmingExit, discard: leaveDraft)
         .onAppear { useCounts = UserDefaults.standard.dictionary(forKey: "performedSetlists") as? [String: Int] ?? [:] }
         .onChange(of: song?.id) { old, new in
             membershipChanges = [:]
             if directSongAction && old != nil && new == nil { close() }
         }
-        .overlay { if performing { PerformanceView(model: model, fromSongLibrary: startInSongLibrary, back: { performing = false }) } }
+        .fullScreenCover(isPresented: $performing, onDismiss: {
+            if let returnAnchor { bookmarks.pages["library"] = returnAnchor; libraryRevision += 1; self.returnAnchor = nil }
+        }) {
+            PerformanceView(model: model, back: { performing = false })
+        }
+        .fileImporter(isPresented: $pickingSongFile, allowedContentTypes: [.metronomeSong]) { result in
+            songFiles.review(result, in: model)
+        }
         .sheet(item: $sharing) { value in
             targets(value)
                 .presentationDetents([.medium, .large])
@@ -220,7 +259,7 @@ struct SetlistPanel: View {
                     }
             } else if let value = removingSong, let list = browsedList {
                 deleteConfirmation(name: value.name, detail: L10n.text("Songs stay in your library."),
-                    action: "Remove from setlist", identifier: "confirm-remove-setlist-song",
+                    action: "Remove", identifier: "confirm-remove-setlist-song",
                     cancel: { removingSong = nil }) {
                         removingSong = nil
                         model.saveSetlist(id: list.id, name: list.name,
@@ -266,72 +305,74 @@ struct SetlistPanel: View {
             VStack(alignment: .leading, spacing: 12) {
                 message
                 HStack(spacing: 12) {
-                    Button(action: cancel) { Label("Cancel", systemImage: "xmark").frame(maxWidth: .infinity, minHeight: 46) }
-                        .buttonStyle(HardwareButtonStyle(p: p, charcoal: true))
+                    Button(action: cancel) {
+                        Text(L10n.text("Cancel"))
+                            .frame(maxWidth: .infinity, minHeight: 46).contentShape(Rectangle())
+                    }.buttonStyle(HardwareButtonStyle(p: p, charcoal: true))
+                        .accessibilityIdentifier("cancel-catalog-confirmation")
                     Button(action: confirm) {
-                        Label(L10n.text(action), systemImage: "trash").foregroundStyle(p.dark ? Color(hex: 0xFFABA0) : Color(hex: 0x91362C))
-                            .frame(maxWidth: .infinity, minHeight: 46)
+                        Text(L10n.text(action)).multilineTextAlignment(.center).foregroundStyle(p.dark ? Color(hex: 0xFFABA0) : Color(hex: 0x91362C))
+                            .frame(maxWidth: .infinity, minHeight: 46).contentShape(Rectangle())
                     }.buttonStyle(HardwareButtonStyle(p: p)).accessibilityIdentifier(identifier)
-                }.padding(.top, 8)
+                }.font(.subheadline.weight(.medium)).padding(.top, 8)
             }.padding(20).frame(maxWidth: 370).background { InstrumentBody(p: p) }
                 .clipShape(RoundedRectangle(cornerRadius: 16))
                 .shadow(color: .black.opacity(0.25), radius: 14, y: 7).padding(24)
         }.accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
             .accessibilityAction(.escape, cancel)
     }
-    private var setlistActionButton: some View {
+    private var addSongsButton: some View {
         Button {
-            if footerAddsSongs {
-                pickerOpenedFromBrowse = !editing
-                if !editing { beginEdit(new: false) }
-                showSongPicker()
-            } else { beginEdit(new: false) }
+            pickerOpenedFromBrowse = !editing
+            if !editing { beginEdit(new: false) }
+            showSongPicker()
         } label: {
-            ZStack {
-                Label("Edit setlist", systemImage: "pencil").opacity(footerAddsSongs ? 0 : 1)
-                Label("Add songs", systemImage: "plus").opacity(footerAddsSongs ? 1 : 0)
-            }
-            .transaction { $0.animation = nil }
-            .padding(.horizontal, 14).frame(minWidth: 146, minHeight: 44)
-        }.buttonStyle(HardwareButtonStyle(p: p))
-            .accessibilityLabel(footerAddsSongs ? Text("Add songs") : Text("Edit setlist"))
-            .accessibilityIdentifier(footerAddsSongs ? "add-song" : "edit-setlist")
+            Label("Add songs", systemImage: "plus")
+                .padding(.horizontal, 14).frame(minWidth: 146, minHeight: 44)
+        }.buttonStyle(HardwareButtonStyle(p: p)).accessibilityIdentifier("add-song")
     }
     private var header: some View {
-        HStack(spacing: 10) {
-            if atRoot && managingSetlists {
-                Button { managingSetlists = false; setlistOrder = [] } label: {
-                    Label("Cancel", systemImage: "xmark").padding(.horizontal, 10).frame(minHeight: 44)
-                }.buttonStyle(HardwareButtonStyle(p: p)).accessibilityIdentifier("cancel-setlists")
-                Spacer(minLength: 4)
-                Label(L10n.text("Setlists"), systemImage: "folder").font(.system(size: 18, weight: .semibold))
-                Spacer(minLength: 4)
+        let compactName = browsingDetail && compactTitle ? browsedList?.name : nil
+        let heading = compactName ?? (browsingDetail ? L10n.text("Song list") : title)
+        return SheetActionHeader(title: heading, titleID: compactName == nil ? "sheet-page-title" : "compact-setlist-title") {
+            if managingSetlists && atRoot {
+                Button(action: requestDraftExit) { ActionIconLabel.cancel }
+                    .buttonStyle(HardwareButtonStyle(p: p)).accessibilityIdentifier("cancel-setlists")
+            } else if editingListRoot || choosingSong || editingLibrary {
+                draftCancelButton
+            } else if browsingDetail {
+                Button {
+                    if openedFromSetlistBrowser { browsingSetlistID = nil } else { close() }
+                } label: { ActionIconLabel.back }
+                    .buttonStyle(HardwareButtonStyle(p: p)).accessibilityIdentifier("choose-setlist")
+            } else {
+                Button(action: close) { ActionIconLabel(title: "Close", symbol: "xmark") }
+                    .buttonStyle(HardwareButtonStyle(p: p)).accessibilityIdentifier("close-panel")
+            }
+        } trailing: {
+            if managingSetlists && atRoot {
                 Button {
                     model.saveSetlistOrder(setlistOrder); managingSetlists = false; setlistOrder = []
-                } label: {
-                    Label("Save", systemImage: "checkmark").padding(.horizontal, 10).frame(minHeight: 44)
-                }.buttonStyle(HardwareButtonStyle(p: p, charcoal: true)).accessibilityIdentifier("save-setlists")
-            } else if editingListRoot || choosingSong || editingLibrary {
-                draftHeader
-            } else {
-                if browsingDetail {
-                    Button { browsingSetlistID = nil } label: {
-                        Label("All setlists", systemImage: "chevron.left").font(.system(size: 15)).padding(.horizontal, 12).frame(minHeight: 44)
-                    }.buttonStyle(HardwareButtonStyle(p: p)).accessibilityIdentifier("choose-setlist")
-                } else {
-                    HStack(spacing: 10) {
-                        if startInSongLibrary { BeamedNotesIcon().frame(width: 23, height: 24) }
-                        else { Image(systemName: "folder").font(.system(size: 22)) }
-                        Text(title).font(.system(size: 22, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                Spacer(minLength: 0)
-                // Nested drafts return via Back/Cancel, never bypass the setlist's Save/Cancel.
-                if !editing && song == nil {
-                    Button(action: close) { Image(systemName: "xmark").frame(width: 44, height: 44) }
-                        .buttonStyle(HardwareButtonStyle(p: p)).accessibilityLabel("Close").accessibilityIdentifier("close-panel")
-                }
+                } label: { ActionIconLabel.save }
+                    .buttonStyle(HardwareButtonStyle(p: p, charcoal: draftChanged)).disabled(!draftChanged).opacity(draftChanged ? 1 : 0.45).accessibilityIdentifier("save-setlists")
+            } else if editingListRoot || editingLibrary {
+                draftSaveButton
+            } else if browsingDetail {
+                Button { beginEdit(new: false) } label: { ActionIconLabel(title: "Edit setlist", symbol: "pencil") }
+                    .buttonStyle(HardwareButtonStyle(p: p)).accessibilityIdentifier("edit-setlist")
+            } else if libraryRoot && !model.songLibrary.isEmpty {
+                Button {
+                    dismissTextInput(); libraryOrder = model.songLibrary.map(\.id); editingLibrary = true
+                } label: { ActionIconLabel.edit }
+                    .buttonStyle(HardwareButtonStyle(p: p)).accessibilityIdentifier("library-start-editing")
+            } else if atRoot && !choosingSong && !model.setlists.isEmpty {
+                Button {
+                    dismissTextInput(); setlistOrder = model.setlists.map(\.id); managingSetlists = true
+                } label: { ActionIconLabel.edit }
+                    .buttonStyle(HardwareButtonStyle(p: p)).accessibilityIdentifier("setlists-start-editing")
             }
+        }.editorHeaderSwipe {
+            if editingListRoot || choosingSong || editingLibrary || managingSetlists { requestDraftExit() }
         }.padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 8)
     }
     private func newLibrarySongButton(_ identifier: String) -> some View {
@@ -343,49 +384,15 @@ struct SetlistPanel: View {
                 .padding(.horizontal, 14).frame(minWidth: 146, minHeight: 44)
         }.buttonStyle(HardwareButtonStyle(p: p)).accessibilityIdentifier(identifier)
     }
-    private var draftHeader: some View {
-        let cancelButton = Button {
-            if editingLibrary { finishLibraryEditing(save: false) }
-            else if choosingSong {
-                if pickerOpenedFromBrowse { cancelList() }
-                finishPickingSongs()
-            } else { cancelList() }
-        } label: {
-            if choosingSong {
-                Image(systemName: "xmark").frame(width: 44, height: 44)
-            } else {
-                Label("Cancel", systemImage: "xmark").padding(.horizontal, 10).frame(minHeight: 44)
-            }
-        }.accessibilityLabel("Cancel")
-            .buttonStyle(HardwareButtonStyle(p: p)).accessibilityIdentifier(editingLibrary ? "cancel-library" : choosingSong ? "cancel-picking-songs" : "cancel-setlist").fixedSize(horizontal: true, vertical: false)
-        let heading = Text(title)
-            .font(.system(size: 19, weight: .semibold)).lineLimit(1)
-        return Group {
-            if choosingSong {
-                HStack(spacing: 14) {
-                    cancelButton
-                    heading.frame(maxWidth: .infinity, alignment: .leading)
-                }
-            } else if editingListRoot && compactTitle && !creatingList {
-                HStack { cancelButton; Spacer(); draftSaveButton }
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: choosingSong ? 14 : 8) {
-                        cancelButton
-                        heading.fixedSize().frame(maxWidth: .infinity, alignment: choosingSong ? .leading : .center)
-                        draftSaveButton
-                    }
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack { cancelButton; Spacer(minLength: 4); draftSaveButton }
-                        heading
-                    }
-                }
-            }
+    private var draftCancelButton: some View {
+        Button(action: requestDraftExit) {
+            ActionIconLabel.cancel
         }
+            .buttonStyle(HardwareButtonStyle(p: p)).accessibilityIdentifier(editingLibrary ? "cancel-library" : choosingSong ? "cancel-picking-songs" : "cancel-setlist").fixedSize(horizontal: true, vertical: false)
     }
     // The same commit action serves the editor header and the picker's bottom-right key.
     private var draftSaveButton: some View {
-        let canSave = editingLibrary || (choosingSong ? !pendingSongIDs.isEmpty : !needsListName)
+        let canSave = draftChanged && (editingLibrary || choosingSong || !needsListName)
         return Button {
             if editingLibrary { finishLibraryEditing(save: true); return }
             if choosingSong {
@@ -398,10 +405,14 @@ struct SetlistPanel: View {
             }
             saveList()
         } label: {
-            HStack(spacing: 5) {
-                Label(choosingSong ? (needsListName ? "Next" : "Add") : "Save", systemImage: choosingSong && needsListName ? "arrow.right" : "checkmark")
-                if choosingSong && !pendingSongIDs.isEmpty { Text(verbatim: "(\(pendingSongIDs.count))").monospacedDigit() }
-            }.padding(.horizontal, 12).frame(minHeight: 44)
+            if choosingSong {
+                HStack(spacing: 5) {
+                    Label(needsListName ? "Next" : "Add", systemImage: needsListName ? "arrow.right" : "checkmark")
+                    if !pendingSongIDs.isEmpty { Text(verbatim: "(\(pendingSongIDs.count))").monospacedDigit() }
+                }.padding(.horizontal, 12).frame(minHeight: 44)
+            } else {
+                ActionIconLabel.save
+            }
         }
             .buttonStyle(HardwareButtonStyle(p: p, charcoal: canSave))
             .disabled(!canSave).opacity(canSave ? 1 : 0.5)
@@ -428,7 +439,11 @@ struct SetlistPanel: View {
         adding = true
     }
     private func beginEdit(new: Bool) {
-        if new { bookmarks.clear("new-setlist"); compactTitle = false }
+        if new {
+            openedFromSetlistBrowser = true
+            bookmarks.clear("new-setlist")
+            compactTitle = false
+        }
         dismissTextInput(); creatingList = new; editing = true
         listName = new ? "" : browsedList?.name ?? ""
         draftSongIDs = new ? [] : browsedList?.songs.map(\.id) ?? []
@@ -447,6 +462,25 @@ struct SetlistPanel: View {
             .frame(width: 32, height: 48).contentShape(Rectangle()).accessibilityLabel("Drag to reorder.")
             .accessibilityIdentifier(id)
     }
+    private var sortMenu: some View {
+        Menu {
+            Picker("Sort by", selection: Binding(get: { librarySort }, set: { order in
+                dismissTextInput()
+                bookmarks.clear("library")
+                librarySort = order
+            })) {
+                ForEach(SongLibrarySort.allCases, id: \.self) { order in
+                    Text(L10n.text(order.rawValue)).tag(order)
+                }
+            }
+        } label: {
+            ActionIconLabel(title: "Sort by", symbol: "arrow.up.arrow.down")
+                .foregroundStyle(p.ink)
+                .background { HardwareKeySurface(p: p, radius: 9, pressed: false) }
+        }
+        .accessibilityLabel("Sort by").accessibilityValue(L10n.text(librarySort.rawValue))
+        .accessibilityIdentifier("library-sort")
+    }
     private func catalogSearch(library: Bool) -> some View {
         let query = library ? $search : $listQuery
         return HStack {
@@ -462,6 +496,7 @@ struct SetlistPanel: View {
         }.padding(.horizontal, 12).frame(height: 44).insetPanel(p, radius: 9)
     }
     private func openList(_ list: SongSetlist) {
+        openedFromSetlistBrowser = true
         SetlistRecency.touch(list.id)
         dismissTextInput()
         bookmarks.prefer(list.id, on: "setlists")
@@ -474,16 +509,8 @@ struct SetlistPanel: View {
             catalogSearch(library: false)
             listLibrary.frame(maxHeight: .infinity)
             HStack {
-                if !managingSetlists && !model.setlists.isEmpty {
-                    Button {
-                        dismissTextInput(); setlistOrder = model.setlists.map(\.id); managingSetlists = true
-                    } label: {
-                        Label("Edit", systemImage: "pencil").padding(.horizontal, 12).frame(minWidth: 88, minHeight: 44)
-                    }.buttonStyle(HardwareButtonStyle(p: p)).accessibilityIdentifier("setlists-start-editing")
-                } else {
-                    Text(L10n.format(model.setlists.count == 1 ? "%d setlist" : "%d setlists", model.setlists.count))
-                        .font(.subheadline).foregroundStyle(p.muted)
-                }
+                Text(L10n.format(model.setlists.count == 1 ? "%d setlist" : "%d setlists", model.setlists.count))
+                    .font(.subheadline).foregroundStyle(p.muted)
                 Spacer(minLength: 12)
                 Button { beginEdit(new: true) } label: {
                     Label("New setlist", systemImage: "plus").padding(.horizontal, 14).frame(minWidth: 146, minHeight: 44)
@@ -517,7 +544,7 @@ struct SetlistPanel: View {
                         if !managingSetlists { Image(systemName: "chevron.right").font(.caption).foregroundStyle(p.muted) }
                     }.frame(maxWidth: .infinity, minHeight: 58).contentShape(Rectangle())
                 }.buttonStyle(InsetRowButtonStyle(p: p)).accessibilityIdentifier("setlist-\(list.name)")
-                if managingSetlists {
+                if managingSetlists && atRoot {
                     ForEach(setlistActions(list, edit: { openList(list); beginEdit(new: false) }, delete: { deletingList = list })) { action in
                         CatalogRowActionButton(action: action, p: p)
                     }
@@ -542,6 +569,11 @@ struct SetlistPanel: View {
         }, below: { EmptyView() }).screen()
     }
     private func songCount(_ count: Int) -> String { L10n.format(count == 1 ? "%d song" : "%d songs", count) }
+    @ViewBuilder private var reservedNameHint: some View {
+        if MetronomeModel.reservedSetlistName(listName) {
+            Text(L10n.text("This name is reserved for the song library.")).font(.footnote).foregroundStyle(p.ink)
+        }
+    }
     private var setlistNameInput: some View {
         SetlistNameField(name: $listName, p: p, finish: { namingList = false })
             .padding(.horizontal, 10).padding(.vertical, 8).frame(minHeight: 48)
@@ -572,9 +604,11 @@ struct SetlistPanel: View {
             VStack(alignment: .leading, spacing: 16) {
                 if creatingList {
                     setlistNameInput
+                    reservedNameHint
                 } else if let list {
                     if editing {
                         EditableSetlistTitle(name: $listName, p: p)
+                        reservedNameHint
                     } else {
                         Text(list.name).font(.system(size: 28, weight: .semibold))
                             .fixedSize(horizontal: false, vertical: true)
@@ -640,7 +674,7 @@ struct SetlistPanel: View {
     }
     private func score(_ value: SavedPreset) -> some View { RhythmScore(rhythm: value.rhythm, color: p.muted).frame(width: 48, height: 24) }
     private var savedSongPicker: some View {
-        let entries = model.songLibrary.filter { search.isEmpty || $0.name.localizedStandardContains(search) }
+        let entries = model.sortedLibrary(librarySort).filter { search.isEmpty || $0.name.localizedStandardContains(search) }
         let existing = Set(draftSongIDs)
         let selected = Set(pendingSongIDs)
         return CatalogList(items: entries, p: p, bookmarks: bookmarks, page: "add-song", onContentHeight: { height in
@@ -673,16 +707,18 @@ struct SetlistPanel: View {
     private func libraryActions(_ value: SavedPreset) -> [CatalogRowAction] {
         songLibraryActions(value, edit: {
             bookmarks.prefer(value.id, on: "library"); dismissTextInput(); song = value
-        }, delete: { songToDelete = value; deletingSong = true })
+        }, share: { dismissTextInput(); songFiles.share(value) },
+           delete: { songToDelete = value; deletingSong = true })
     }
 
     private var managedLibrary: some View {
         // Build memberships once per render, not once per song and search predicate.
         var membership: [UUID: [String]] = [:]
         for list in model.setlists { for song in list.songs { membership[song.id, default: []].append(list.name) } }
-        let songs = editingLibrary ? model.librarySongs(inOrder: libraryOrder) : model.songLibrary
+        let manualEditing = editingLibrary && librarySort == .custom
+        let songs = manualEditing ? model.librarySongs(inOrder: libraryOrder) : model.sortedLibrary(librarySort)
         let entries = songs.filter { search.isEmpty || $0.name.localizedStandardContains(search) || (membership[$0.id] ?? []).contains { $0.localizedStandardContains(search) } }
-        let move: ((UUID, Int) -> Void)? = editingLibrary && search.isEmpty ? { id, index in
+        let move: ((UUID, Int) -> Void)? = manualEditing && search.isEmpty ? { id, index in
             var ids = songs.map(\.id)
             guard let source = ids.firstIndex(of: id), ids.indices.contains(index) else { return }
             ids.remove(at: source)
@@ -691,22 +727,23 @@ struct SetlistPanel: View {
         } : nil
         return CatalogList(items: entries, p: p, bookmarks: bookmarks, page: "library",
                            move: move, swipeActions: editingLibrary ? nil : libraryActions, row: { _, value in
-            libraryRow(value, memberships: membership[value.id] ?? [])
+            libraryRow(value, memberships: membership[value.id] ?? [], entries: entries)
         }, above: {
             if entries.isEmpty {
                 Text(L10n.text(search.isEmpty ? "No songs yet." : "No matches.")).foregroundStyle(p.muted)
             }
-        }, below: { EmptyView() }).screen()
+        }, below: { EmptyView() }).screen().id(librarySort).id(libraryRevision)
     }
-    private func libraryRow(_ value: SavedPreset, memberships: [String]) -> some View {
+    private func libraryRow(_ value: SavedPreset, memberships: [String], entries: [SavedPreset]) -> some View {
         let layout = editingLibrary ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
                                     : AnyLayout(HStackLayout(spacing: 8))
         return HStack(spacing: 10) {
-            if editingLibrary && search.isEmpty { grip("library-drag-\(value.name)") }
+            if editingLibrary && librarySort == .custom && search.isEmpty { grip("library-drag-\(value.name)") }
             layout {
                 Button {
                     dismissTextInput()
-                    model.loadStandaloneSong(value.id)
+                    returnAnchor = bookmarks.pages["library"]
+                    model.beginLibraryPerformance(value.id, order: entries.map(\.id))
                     performing = true
                 } label: {
                     songInfo(value, maxTitleLines: 2).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -716,6 +753,7 @@ struct SetlistPanel: View {
                     Button {
                         dismissTextInput()
                         membershipChanges = [:]
+                        membershipBaseline = [:]
                         sharing = value
                     } label: {
                         HStack(spacing: 5) {
@@ -743,12 +781,12 @@ struct SetlistPanel: View {
     private func songEditor(_ initial: SavedPreset) -> some View {
         let exists = model.songLibrary.contains { $0.id == initial.id }
         return VStack(spacing: 16) {
-            SongEditor(model: model, initial: initial, p: p, isNew: !exists,
-                       addToSetlist: exists && startInSongLibrary ? { sharing = initial } : nil,
+            SongEditor(model: model, initial: initial, p: p, isNew: !exists, membershipChanges: membershipChanges,
+                       addToSetlist: exists && startInSongLibrary ? { membershipBaseline = membershipChanges; sharing = initial } : nil,
                        delete: exists && startInSongLibrary ? { deletingSong = true } : nil,
                        cancel: { song = nil }) { value in
-                if exists { model.editSong(value.id, name: value.name, rhythm: value.rhythm, notes: value.notes, membershipChanges: membershipChanges) }
-                else if let id = model.createLibrarySong(value.name, rhythm: value.rhythm, notes: value.notes), adding {
+                if exists { model.editSong(value.id, name: value.name, rhythm: value.rhythm, notes: value.notes, membershipChanges: membershipChanges, chart: value.chart) }
+                else if let id = model.createLibrarySong(value.name, rhythm: value.rhythm, notes: value.notes, chart: value.chart, id: value.id), adding {
                     pendingSongIDs.append(id)
                     search = ""
                 }
@@ -757,22 +795,23 @@ struct SetlistPanel: View {
         }
     }
     private func targets(_ value: SavedPreset) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Setlists").font(.title2.bold())
-                Spacer()
+        let changed = membershipChanges != membershipBaseline
+        let discard = { membershipChanges = membershipBaseline; sharing = nil }
+        let exit = { if changed { confirmingMembershipExit = true } else { sharing = nil } }
+        return VStack(alignment: .leading, spacing: 12) {
+            SheetActionHeader(title: L10n.text("Setlists")) {
+                Button(action: exit) { ActionIconLabel.cancel }.buttonStyle(HardwareButtonStyle(p: p))
+            } trailing: {
                 Button {
-                    if song == nil, !membershipChanges.isEmpty,
-                       let current = model.songLibrary.first(where: { $0.id == value.id }) {
+                    if song == nil, let current = model.songLibrary.first(where: { $0.id == value.id }) {
                         model.editSong(current.id, name: current.name, rhythm: current.rhythm, membershipChanges: membershipChanges)
                         membershipChanges = [:]
                     }
                     sharing = nil
-                } label: {
-                    Label(song == nil ? "Save" : "Done", systemImage: "checkmark")
-                        .padding(.horizontal, 12).frame(minHeight: 44)
-                }.buttonStyle(HardwareButtonStyle(p: p, charcoal: true)).accessibilityIdentifier("membership-done")
-            }
+                } label: { ActionIconLabel.done }
+                .buttonStyle(HardwareButtonStyle(p: p, charcoal: changed)).disabled(!changed).opacity(changed ? 1 : 0.45)
+                .accessibilityIdentifier("membership-done")
+            }.editorHeaderSwipe(exit)
             Text(verbatim: value.name).font(.headline).lineLimit(2)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -800,6 +839,7 @@ struct SetlistPanel: View {
             }.clipShape(RoundedRectangle(cornerRadius: 14)).insetPanel(p, radius: 14)
         }.padding(20).padding(.top, 8).foregroundStyle(p.ink)
             .background { InstrumentBody(p: p).ignoresSafeArea() }
+        .discardAlert($confirmingMembershipExit, discard: discard).protectDraftSheet(changed, discard: discard)
     }
 }
 
@@ -813,18 +853,15 @@ private struct EditableSetlistTitle: View {
             if renaming {
                 SetlistNameField(name: $name, p: p, finish: {
                     if !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { renaming = false }
-                })
-                Button { dismissTextInput(); renaming = false } label: { Image(systemName: "checkmark") }
-                    .buttonStyle(CatalogIconButtonStyle(p: p))
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityLabel("Done").accessibilityIdentifier("finish-rename-setlist")
+                }).frame(minHeight: 44)
             } else {
-                Text(verbatim: name.isEmpty ? L10n.text("Setlist name") : name)
-                    .font(.system(size: 28, weight: .semibold))
-                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button { renaming = true } label: { Image(systemName: "pencil") }
-                    .buttonStyle(CatalogIconButtonStyle(p: p))
+                Button { renaming = true } label: {
+                    Text(verbatim: name.isEmpty ? L10n.text("Setlist name") : name)
+                        .font(.system(size: 28, weight: .semibold))
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain)
                     .accessibilityLabel("Setlist name").accessibilityValue(name)
                     .accessibilityIdentifier("rename-setlist")
             }

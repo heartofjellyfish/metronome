@@ -1,7 +1,127 @@
+import SwiftUI
 import XCTest
 @testable import TheMetronome
 
 final class RedesignTests: XCTestCase {
+    @MainActor
+    func testChartHintRepeatsAndRespectsReducedMotion() async throws {
+        try await verifyChartLamp(dark: false)
+    }
+
+    @MainActor
+    func testDarkChartLampRepeatsAndClears() async throws {
+        try await verifyChartLamp(dark: true)
+    }
+
+    @MainActor
+    private func verifyChartLamp(dark: Bool) async throws {
+        func keys(reduced: Bool, start: Date = .now, suggestedCount: Int = 3, titles: [String] = ["1", "1", "1", "1"]) -> some View {
+            HStack(spacing: 0) {
+                ForEach(0..<4) { index in
+                    RecommendedChordKey(title: titles[index], rank: index < suggestedCount ? index : nil, p: .init(dark: dark),
+                                        recommendationStart: start, canAnimate: true, reduceMotion: reduced, action: {})
+                        .frame(width: 48, height: 48)
+                }
+            }.environment(\.controlSkin, .sculpted).environment(\.scenePhase, .active)
+        }
+        let host = UIHostingController(rootView: keys(reduced: false))
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let container = UIViewController()
+        window.rootViewController = container
+        container.addChild(host)
+        container.view.addSubview(host.view)
+        host.view.frame = CGRect(x: 12, y: 120, width: 192, height: 48)
+        host.didMove(toParent: container)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        func snapshot() -> UIImage {
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            return UIGraphicsImageRenderer(size: host.view.bounds.size, format: format).image { _ in
+                host.view.drawHierarchy(in: host.view.bounds, afterScreenUpdates: true)
+            }
+        }
+        func sample() throws -> [Int] {
+            let cg = try XCTUnwrap(snapshot().cgImage)
+            let context = try XCTUnwrap(CGContext(data: nil, width: cg.width, height: cg.height,
+                bitsPerComponent: 8, bytesPerRow: cg.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(cg, in: host.view.bounds)
+            let pixels = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+            return (0..<4).map { key in
+                // Sample the warm light through the lower diffuser, away from the printed legend.
+                let x = cg.width / 2 - 96 + 48 * key + 16
+                let y = cg.height * 3 / 4
+                let offset = (cg.width * y + x) * 4
+                return 2 * Int(pixels[offset]) - Int(pixels[offset + 2])
+            }
+        }
+        host.view.layoutIfNeeded()
+        host.rootView = keys(reduced: false, suggestedCount: 0)
+        try await Task.sleep(for: .milliseconds(85))
+        let plain = try sample()
+        for cycle in 0..<2 {
+            host.rootView = keys(reduced: false, start: .now.addingTimeInterval(-2.4))
+            try await Task.sleep(for: .milliseconds(85))
+            let dim = try sample()
+            let low = snapshot()
+            host.rootView = keys(reduced: false)
+            try await Task.sleep(for: .milliseconds(85))
+            let firstFrame = try sample()
+            if cycle == 0 {
+                for (name, image) in [("low", low), ("peak", snapshot())] {
+                    let attachment = XCTAttachment(image: image)
+                    attachment.name = (dark ? "dark-" : "light-") + name
+                    attachment.lifetime = .keepAlways
+                    add(attachment)
+                }
+            }
+            for key in 0..<3 {
+                let contrast = firstFrame[key] - plain[key]
+                XCTAssertGreaterThan(contrast, 12)
+                XCTAssertGreaterThanOrEqual(dim[key] - plain[key], Int(0.30 * Double(contrast)))
+                XCTAssertLessThanOrEqual(dim[key] - plain[key], Int(0.75 * Double(contrast)))
+            }
+        }
+        var samples: [[Int]] = []
+        for _ in 0..<10 {
+            try await Task.sleep(for: .milliseconds(470))
+            samples.append(try sample())
+        }
+        for key in 0..<4 {
+            let values = samples.map { $0[key] }
+            let range = values.max()! - values.min()!
+            if key == 3 { XCTAssertLessThanOrEqual(range, 2) }
+            else {
+                XCTAssertGreaterThan(range, (values.max()! - plain[key]) / 4)
+                XCTAssertGreaterThan(values.min()!, plain[key] + 8)
+            }
+        }
+        // The high-contrast dark lamp can move ~8 channel units in one display update.
+        let frameTolerance = dark ? 10 : 3
+        for values in samples {
+            XCTAssertEqual(values[0], values[1], accuracy: frameTolerance)
+            XCTAssertEqual(values[0], values[2], accuracy: frameTolerance)
+        }
+        host.rootView = keys(reduced: false, suggestedCount: 2)
+        try await Task.sleep(for: .milliseconds(50))
+        let changed = try sample()
+        XCTAssertEqual(changed[2], changed[3], accuracy: 2, "An expired recommendation must clear immediately")
+        host.rootView = keys(reduced: true)
+        try await Task.sleep(for: .milliseconds(350))
+        let stationary = try sample()
+        XCTAssertGreaterThan(stationary[0], plain[0] + 8)
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(try sample(), stationary)
+        host.rootView = keys(reduced: false, titles: ["1", "6m", "D/F#", "Am7"])
+        try await Task.sleep(for: .milliseconds(85))
+        let sizing = XCTAttachment(image: snapshot())
+        sizing.name = dark ? "dark-legends" : "light-legends"
+        sizing.lifetime = .keepAlways
+        add(sizing)
+    }
+
     func testContinuousNeedleInterpolatesAudioTimeAndWraps() {
         var e = ClockEvent(beat: 0, bar: 0, bpm: 90, countIn: false, silent: false)
         e.cyclePosition = 0.75; e.renderTime = 100; e.cycleDuration = 2

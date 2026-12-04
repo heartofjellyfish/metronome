@@ -3,6 +3,7 @@ import SwiftUI
 struct DivisionPanel: View {
     @Binding var rhythm: Rhythm
     @Binding var editing: Bool
+    @Binding var draftChanged: Bool
     let playing: Bool
     let p: InstrumentPalette
     let audition: (Rhythm?) -> Void
@@ -12,13 +13,16 @@ struct DivisionPanel: View {
     @State private var draft: Rhythm
     @State private var message: String?
     @State private var pendingGrid: Int?
+    private var modified: Bool {
+        editing && (rhythm.subdivision != draft.subdivision || rhythm.enabledMask != draft.enabledMask || rhythm.swingRatio != draft.swingRatio)
+    }
     private var customSelected: Bool {
         rhythm.swingRatio > 0.5 || (rhythm.divisionMask != nil && ![2,3,4].flatMap(RhythmPattern.choices).contains { $0.count == rhythm.subdivision && $0.mask == rhythm.enabledMask })
     }
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
-    init(rhythm: Binding<Rhythm>, editing: Binding<Bool>, playing: Bool, p: InstrumentPalette, audition: @escaping (Rhythm?) -> Void = { _ in }, stopPreview: @escaping () -> Void) {
-        _rhythm = rhythm; _editing = editing; self.playing = playing; self.p = p; self.audition = audition; self.stopPreview = stopPreview
+    init(rhythm: Binding<Rhythm>, editing: Binding<Bool>, draftChanged: Binding<Bool>, playing: Bool, p: InstrumentPalette, audition: @escaping (Rhythm?) -> Void = { _ in }, stopPreview: @escaping () -> Void) {
+        _rhythm = rhythm; _editing = editing; _draftChanged = draftChanged; self.playing = playing; self.p = p; self.audition = audition; self.stopPreview = stopPreview
         let value = rhythm.wrappedValue
         _patternTab = State(initialValue: value.divisionMask != nil || value.swingRatio > 0.5)
         _family = State(initialValue: [2,3,4].contains(value.subdivision) ? value.subdivision : 4)
@@ -47,6 +51,7 @@ struct DivisionPanel: View {
                 }.buttonStyle(HardwareButtonStyle(p: p, radius: 10)).accessibilityIdentifier("edit-rhythm").accessibilityAddTraits(customSelected ? .isSelected : [])
             }
         }.onDisappear { audition(nil); stopPreview() }
+            .onChange(of: modified, initial: true) { _, value in draftChanged = value }
             .onChange(of: editing) { _, active in if !active { audition(nil) } }
             .onChange(of: playing) { _, value in if editing { audition(value ? draft : nil) } }
     }
@@ -145,7 +150,7 @@ struct DivisionPanel: View {
                 }.disabled(!draft.subdivision.isMultiple(of: 2)).opacity(draft.subdivision.isMultiple(of: 2) ? 1 : 0.45)
                 if draft.subdivision.isMultiple(of: 2) {
                     Slider(value: Binding(get: { draft.swingRatio }, set: { draft.swing = $0; changedDraft() }), in: 0.5...0.75, step: 0.01).tint(p.ink).accessibilityLabel("Swing amount")
-                } else { Text("Swing needs an even subdivision.").font(.system(size: 13)).foregroundStyle(p.muted) }
+                } else { Text("Swing needs an even number of clicks per beat.").font(.system(size: 13)).foregroundStyle(p.muted) }
             }
             HStack(spacing: 12) {
                 VStack(spacing: 4) {
@@ -157,8 +162,8 @@ struct DivisionPanel: View {
                     patternTab = draft.divisionMask != nil || draft.swingRatio > 0.5
                     family = [2,3,4].contains(draft.subdivision) ? draft.subdivision : family
                     editing = false
-                } label: { Text("Save").font(.system(size: 16, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).frame(width: 100, height: 76) }
-                    .buttonStyle(HardwareButtonStyle(p: p, charcoal: true, radius: 10)).accessibilityIdentifier("use-rhythm")
+                } label: { ActionIconLabel.save.frame(width: 60, height: 76) }
+                    .buttonStyle(HardwareButtonStyle(p: p, charcoal: true, radius: 10)).disabled(!modified).opacity(modified ? 1 : 0.45).accessibilityIdentifier("use-rhythm")
             }
 
         }

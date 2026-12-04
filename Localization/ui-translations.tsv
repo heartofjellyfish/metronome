@@ -284,7 +284,7 @@ More subdivisions|更多细分|更多細分|その他の分割|더 많은 분할
 Changing the grid replaces this pattern.|更换细分会重置这个节奏型。|更換細分會重設這個節奏型。|分割を変更するとパターンがリセットされます。|분할을 변경하면 패턴이 초기화됩니다.|Changer la division réinitialise ce motif.|Eine andere Unterteilung setzt das Muster zurück.|Cambiar la división restablece este patrón.|Mudar a divisão redefine este padrão.
 Change|更换|更換|変更|변경|Changer|Ändern|Cambiar|Alterar
 Keep at least one note.|至少保留一个音。|至少保留一個音。|音を1つ以上残してください。|음을 하나 이상 남겨 주세요.|Gardez au moins une note.|Mindestens eine Note muss bleiben.|Conserva al menos una nota.|Mantenha pelo menos uma nota.
-Swing needs an even subdivision.|Swing 适用于偶数细分。|Swing 適用於偶數細分。|スウィングには偶数の分割が必要です。|스윙에는 짝수 분할이 필요합니다.|Le swing nécessite une division paire.|Swing braucht eine gerade Unterteilung.|El swing necesita una división par.|O swing precisa de uma divisão par.
+Swing needs an even number of clicks per beat.|Swing 适用于偶数细分。|Swing 適用於偶數細分。|スウィングには偶数の分割が必要です。|스윙에는 짝수 분할이 필요합니다.|Le swing nécessite une division paire.|Swing braucht eine gerade Unterteilung.|El swing necesita una división par.|O swing precisa de uma divisão par.
 Swing amount|Swing 程度|Swing 程度|スウィング量|스윙 강도|Intensité du swing|Swing-Anteil|Intensidad de swing|Intensidade do swing
 Swing %d%%|摇摆 %d%%|搖擺 %d%%|スウィング %d%%|스윙 %d%%|Swing %d%%|Swing %d%%|Swing %d%%|Swing %d%%
 Use|使用|使用|適用|적용|Utiliser|Übernehmen|Usar|Usar
@@ -357,7 +357,7 @@ Customize rhythm|自定义节奏|自訂節奏|リズムをカスタマイズ|리
 Parts per beat|一拍分几份|一拍分幾份|1拍の分割数|한 박 나누기|Divisions par temps|Teilungen pro Schlag|Divisiones por pulso|Divisões por tempo
 Choose which notes sound|选出要响的音|選出要響的音|鳴らす音を選ぶ|소리 낼 음 선택|Choisir les notes à jouer|Klingende Noten wählen|Elegir las notas que suenan|Escolher as notas que soam
 Tap to mute. Tap again to restore.|点一下静音，再点一下恢复。|點一下靜音，再點一下恢復。|タップで消音。もう一度で戻す。|탭하면 음소거, 다시 탭하면 복원.|Touchez pour couper, puis rétablir le son.|Antippen schaltet stumm. Erneut tippen aktiviert.|Toca para silenciar. Vuelve a tocar para activar.|Toque para silenciar. Toque de novo para ativar.
-Back to subdivisions|返回细分|返回細分|細分に戻る|박자 분할로 돌아가기|Retour aux subdivisions|Zurück zur Unterteilung|Volver a subdivisiones|Voltar às subdivisões
+Back to division|返回细分|返回細分|細分に戻る|박자 분할로 돌아가기|Retour aux subdivisions|Zurück zur Unterteilung|Volver a subdivisiones|Voltar às subdivisões
 Off|关|關|オフ|끔|Désactivé|Aus|No|Não
 New setlist|新建歌单|新增歌單|セットリストを作成|새 세트리스트|Nouvelle setlist|Neue Setlist|Nueva lista|Novo repertório
 Saved songs|已存歌曲|已存歌曲|保存した曲|저장된 곡|Morceaux enregistrés|Gespeicherte Songs|Canciones guardadas|Músicas salvas
@@ -378,7 +378,7 @@ Drag to reorder.|拖动调整顺序。|拖動調整順序。|ドラッグして�
 Not in a setlist|未加入歌单|尚未加入歌單|セットリスト未登録|세트리스트에 없음|Dans aucune setlist|In keiner Setlist|Sin lista de canciones|Fora das setlists
 Hide keyboard|收起键盘|收起鍵盤|キーボードを閉じる|키보드 닫기|Masquer le clavier|Tastatur ausblenden|Ocultar teclado|Ocultar teclado
 Ready?|准备好了？|準備好了？|準備はいい？|준비됐나요?|Prêt ?|Bereit?|¿Listo?|Pronto?
-Saving updates this song in every setlist that includes it.|保存后，所有收录这首歌的歌单都会同步更新。|儲存後，所有收錄這首歌的歌單都會同步更新。|保存すると、この曲を含むすべてのセットリストに反映されます。|저장하면 이 곡이 포함된 모든 세트리스트에 반영됩니다.|Les modifications seront appliquées à toutes les setlists contenant ce morceau.|Beim Speichern wird der Song in allen zugehörigen Setlists aktualisiert.|Al guardar, se actualizará esta canción en todos los repertorios que la incluyan.|Ao salvar, a música será atualizada em todos os repertórios que a incluem.
+This song will be updated in:|这首歌将在以下歌单中同步更新：|這首歌將在以下歌單中同步更新：|この曲が更新されるセットリスト：|이 곡이 업데이트될 세트리스트:|Ce morceau sera mis à jour dans :|Dieser Song wird in folgenden Setlists aktualisiert:|Esta canción se actualizará en:|Esta música será atualizada em:
 Frequently used|常用|常用|よく使う|자주 사용|Fréquentes|Häufig verwendet|Frecuentes|Frequentes
 Clear search|清除搜索|清除搜尋|検索をクリア|검색 지우기|Effacer la recherche|Suche löschen|Borrar búsqueda|Limpar busca
 Resume|继续|繼續|再開|재개|Reprendre|Fortsetzen|Reanudar|Retomar
@@ -395,3 +395,153 @@ Add songs|添加歌曲|加入歌曲|曲を追加|곡 추가|Ajouter des morceaux
 Next|下一步|下一步|次へ|다음|Suivant|Weiter|Siguiente|Avançar
 Remember last setup|记住上次使用|記住上次使用|前回の設定を記憶|마지막 설정 기억|Mémoriser les derniers réglages|Letzte Einstellungen merken|Recordar los últimos ajustes|Lembrar os últimos ajustes
 Restores your last mode, tuner instrument, and each instrument’s tuning.|恢复上次使用的模式和乐器，并记住每件乐器的调弦。|恢復上次使用的模式和樂器，並記住每件樂器的調弦。|前回のモードとチューナーの楽器、楽器ごとの調弦を復元します。|마지막 모드와 튜너 악기, 악기별 튜닝을 복원합니다.|Rétablit le dernier mode, le dernier instrument de l’accordeur et l’accordage de chaque instrument.|Stellt den letzten Modus, das zuletzt gewählte Instrument und die Stimmung jedes Instruments wieder her.|Restaura el último modo, el último instrumento del afinador y la afinación de cada instrumento.|Restaura o último modo, o último instrumento do afinador e a afinação de cada instrumento.
+Chart|和弦谱|和弦譜|コード譜|코드 차트|Grille d’accords|Akkordblatt|Cifrado|Cifra
+Section|段落|段落|セクション|섹션|Section|Abschnitt|Sección|Seção
+Add section|添加段落|新增段落|セクションを追加|섹션 추가|Ajouter une section|Abschnitt hinzufügen|Añadir sección|Adicionar seção
+Section name|段落名称|段落名稱|セクション名|섹션 이름|Nom de la section|Abschnittsname|Nombre de sección|Nome da seção
+Intro|前奏|前奏|イントロ|인트로|Intro|Intro|Intro|Intro
+Verse|主歌|主歌|ヴァース|벌스|Couplet|Strophe|Estrofa|Verso
+Pre-chorus|预副歌|預副歌|プレコーラス|프리코러스|Pré-refrain|Pre-Chorus|Preestribillo|Pré-refrão
+Chorus|副歌|副歌|サビ|후렴|Refrain|Refrain|Estribillo|Refrão
+Bridge|桥段|橋段|ブリッジ|브리지|Pont|Bridge|Puente|Ponte
+Interlude|间奏|間奏|間奏|간주|Interlude|Zwischenspiel|Interludio|Interlúdio
+Solo|独奏|獨奏|ソロ|솔로|Solo|Solo|Solo|Solo
+Sections|段落|段落|セクション|섹션|Sections|Abschnitte|Secciones|Seções
+Outro|尾奏|尾奏|アウトロ|아웃트로|Outro|Outro|Outro|Outro
+Lyrics|歌词|歌詞|歌詞|가사|Paroles|Liedtext|Letra|Letra
+Key|调性|調性|キー|조성|Tonalité|Tonart|Tonalidad|Tonalidade
+Duplicate section|复制段落|複製段落|セクションを複製|섹션 복제|Dupliquer la section|Abschnitt duplizieren|Duplicar sección|Duplicar seção
+Delete section|删除段落|刪除段落|セクションを削除|섹션 삭제|Supprimer la section|Abschnitt löschen|Eliminar sección|Excluir seção
+Delete section?|删除段落？|刪除段落？|セクションを削除しますか？|섹션을 삭제할까요?|Supprimer la section ?|Abschnitt löschen?|¿Eliminar sección?|Excluir seção?
+The section's chords and lyrics will be deleted.|该段落的和弦和歌词将一起删除。|該段落的和弦與歌詞將一併刪除。|このセクションのコードと歌詞が削除されます。|이 섹션의 코드와 가사가 삭제됩니다.|Les accords et paroles de cette section seront supprimés.|Die Akkorde und der Text dieses Abschnitts werden gelöscht.|Se eliminarán los acordes y la letra de esta sección.|Os acordes e a letra desta seção serão excluídos.
+Custom name|自定义名称|自訂名稱|名前を指定|사용자 지정 이름|Nom personnalisé|Eigener Name|Nombre personalizado|Nome personalizado
+Chord|和弦|和弦|コード|코드|Accord|Akkord|Acorde|Acorde
+Next chord|下一和弦|下一和弦|次のコード|다음 코드|Accord suivant|Nächster Akkord|Siguiente acorde|Próximo acorde
+Suggested chord|建议和弦|建議和弦|候補コード|추천 코드|Accord suggéré|Vorgeschlagener Akkord|Acorde sugerido|Acorde sugerido
+Repeats %@|重复%@|重複%@|%@ の繰り返し|%@ 반복|Reprend %@|Wiederholt %@|Repite %@|Repete %@
+Notation|记法|記法|表記|표기법|Notation|Notation|Notación|Notação
+Chord notation|和弦记法|和弦記法|コード表記|코드 표기|Notation des accords|Akkordnotation|Notación de acordes|Notação de acordes
+Numbers|级数|級數|数字|숫자|Degrés|Stufen|Grados|Graus
+Chord names|和弦名|和弦名|コード名|코드 이름|Noms d’accords|Akkordnamen|Nombres de acordes|Nomes dos acordes
+Duration|时值|時值|長さ|길이|Durée|Dauer|Duración|Duração
+Other chord|其他和弦|其他和弦|その他のコード|다른 코드|Autre accord|Anderer Akkord|Otro acorde|Outro acorde
+Delete chord|删除和弦|刪除和弦|コードを削除|코드 삭제|Supprimer l’accord|Akkord löschen|Eliminar acorde|Excluir acorde
+Untimed|未定时值|未定時值|長さ未指定|길이 미지정|Durée libre|Ohne Dauer|Sin duración|Sem duração
+Held chord|延续和弦|延續和弦|タイで保持|유지되는 코드|Accord tenu|Gehaltener Akkord|Acorde sostenido|Acorde sustentado
+Insertion point|输入位置|輸入位置|入力位置|입력 위치|Point d’insertion|Einfügeposition|Punto de inserción|Ponto de inserção
+Discard changes?|放弃修改？|放棄修改？|変更を破棄しますか？|변경 사항을 버릴까요?|Abandonner les modifications ?|Änderungen verwerfen?|¿Descartar cambios?|Descartar alterações?
+Keep editing|继续编辑|繼續編輯|編集を続ける|계속 편집|Continuer la modification|Weiter bearbeiten|Seguir editando|Continuar editando
+Discard|放弃修改|放棄修改|破棄|버리기|Abandonner|Verwerfen|Descartar|Descartar
+Your changes to this chart will not be saved.|本次和弦谱修改不会保存。|本次和弦譜修改不會儲存。|このコード譜への変更は保存されません。|이 코드 차트의 변경 사항은 저장되지 않습니다.|Les modifications de cette grille ne seront pas enregistrées.|Die Änderungen an diesem Akkordblatt werden nicht gespeichert.|No se guardarán los cambios de este cifrado.|As alterações desta cifra não serão salvas.
+Numbers use the selected major key; relative minor starts on 6m.|级数以所选大调为基准；关系小调从 6m 开始。|級數以所選大調為基準；關係小調從 6m 開始。|数字は選択した長調を基準とし、平行短調は6mから始まります。|숫자는 선택한 장조 기준이며 관계단조는 6m에서 시작합니다.|Les chiffres suivent la tonalité majeure ; le relatif mineur commence sur 6m.|Zahlen beziehen sich auf die gewählte Durtonart; paralleles Moll beginnt mit 6m.|Los números usan la tonalidad mayor elegida; el relativo menor empieza en 6m.|Os números usam a tonalidade maior escolhida; a relativa menor começa em 6m.
+Bass note|低音|低音|ベース音|베이스 음|Note de basse|Basston|Nota de bajo|Nota do baixo
+Check the chord symbol.|请检查和弦写法。|請檢查和弦寫法。|コード表記を確認してください。|코드 표기를 확인하세요.|Vérifiez le symbole de l’accord.|Bitte Akkordsymbol prüfen.|Revisa el símbolo del acorde.|Confira o símbolo do acorde.
+Replace|替换|取代|置き換え|바꾸기|Remplacer|Ersetzen|Reemplazar|Substituir
+%@ beats|%@拍|%@拍|%@拍|%@박|%@ temps|%@ Schläge|%@ pulsos|%@ tempos
+Full bar|整小节|整小節|1小節|한 마디|Mesure entière|Ganzer Takt|Compás entero|Compasso inteiro
+Half bar|半小节|半小節|半小節|반 마디|Demi-mesure|Halber Takt|Medio compás|Meio compasso
+Other duration|其他时值|其他時值|その他の長さ|다른 길이|Autre durée|Andere Dauer|Otra duración|Outra duração
+Chord…|和弦…|和弦…|コード…|코드…|Accord…|Akkord…|Acorde…|Acorde…
+Suggestion %d|推荐第%d位|推薦第%d位|おすすめ%d位|추천 %d순위|Suggestion %d|Vorschlag %d|Sugerencia %d|Sugestão %d
+Choose the root you use for 1. Chord symbols stay exactly as entered.|选择你用作1级的根音。保留你输入的和弦写法。|選擇你用作1級的根音。保留你輸入的和弦寫法。|1度に使う根音を選択。コード表記は入力どおりに保持します。|1도로 사용할 근음을 선택하세요. 입력한 코드 표기를 그대로 유지합니다.|Choisissez la tonique utilisée pour 1. Les accords restent tels que saisis.|Wähle den Grundton für 1. Akkorde bleiben genau wie eingegeben.|Elige la tónica de 1. Los acordes se conservan tal como los escribes.|Escolha a tônica de 1. Os acordes ficam como digitados.
+Applies to the selected chord, or the next chords you enter.|应用于选中的和弦，或接下来输入的和弦。|套用至選取的和弦，或接下來輸入的和弦。|選択中のコード、または次に入力するコードに適用。|선택한 코드 또는 다음에 입력할 코드에 적용됩니다.|S’applique à l’accord sélectionné ou aux prochains accords saisis.|Gilt für den gewählten Akkord oder die nächsten eingegebenen Akkorde.|Se aplica al acorde seleccionado o a los siguientes que introduzcas.|Aplica-se ao acorde selecionado ou aos próximos que digitar.
+Hold for ♭, ♯, major, minor and seventh chords.|长按选择升降号、大小和弦及七和弦。|長按選擇升降號、大小和弦及七和弦。|長押しで♭・♯・メジャー・マイナー・セブンスを選択。|길게 눌러 ♭, ♯, 장·단·7화음을 선택하세요.|Appui long pour ♭, ♯, majeur, mineur et septième.|Gedrückt halten für ♭, ♯, Dur, Moll und Septakkorde.|Mantén pulsado para ♭, ♯, mayor, menor y séptima.|Segure para ♭, ♯, maior, menor e sétima.
+Hold a chord key for quick variations. Your last choice stays on that key.|长按和弦键可快速变换。该键会记住你上次的选择。|長按和弦鍵可快速變換。該鍵會記住你上次的選擇。|コードキーを長押しして変更。最後の選択をキーに保持します。|코드 키를 길게 눌러 변경하세요. 마지막 선택이 키에 유지됩니다.|Appui long pour les variantes. La touche conserve votre dernier choix.|Taste für Varianten gedrückt halten. Die letzte Wahl bleibt auf der Taste.|Mantén pulsado para ver variantes. La tecla recuerda tu última elección.|Segure uma tecla para variações. A tecla lembra sua última escolha.
+Two bars|两小节|兩小節|2小節|두 마디|Deux mesures|Zwei Takte|Dos compases|Dois compassos
+Split in half|拆成两半|拆成兩半|半分に分割|반으로 나누기|Diviser en deux|Halbieren|Dividir en dos|Dividir ao meio
+Row ×2|整行 ×2|整行 ×2|行を ×2|행 ×2|Ligne ×2|Zeile ×2|Fila ×2|Linha ×2
+Remove ×2|取消 ×2|取消 ×2|×2を解除|×2 해제|Retirer ×2|×2 entfernen|Quitar ×2|Remover ×2
+Chord chart|和弦谱|和弦譜|コード譜|코드 차트|Grille d’accords|Akkordblatt|Cifrado|Cifra
+
+Use song key|沿用歌曲调号|沿用歌曲調號|曲のキーを使用|곡의 키 사용|Utiliser la tonalité du morceau|Tonart des Songs verwenden|Usar la tonalidad de la canción|Usar o tom da música
+
+½ bar|半小节|半小節|半小節|반 마디|½ mesure|½ Takt|½ compás|½ compasso
+1 bar|一小节|一小節|1小節|1마디|1 mesure|1 Takt|1 compás|1 compasso
+2 bars|两小节|兩小節|2小節|2마디|2 mesures|2 Takte|2 compases|2 compassos
+New line|换行|換行|改行|줄 바꿈|Nouvelle ligne|Neue Zeile|Nueva línea|Nova linha
+Key from here|从这里改调|從這裡改調|ここから転調|여기서 조 바꾸기|Tonalité à partir d’ici|Tonart ab hier|Tonalidad desde aquí|Tom a partir daqui
+Mode|调式|調式|旋法|선법|Mode|Modus|Modo|Modo
+Unspecified|未指定|未指定|指定なし|지정 안 함|Non précisé|Nicht festgelegt|Sin especificar|Não especificado
+Major|大调|大調|長調|장조|Majeur|Dur|Mayor|Maior
+Natural minor|自然小调|自然小調|自然短調|자연단음계|Mineur naturel|Natürliches Moll|Menor natural|Menor natural
+Harmonic minor|和声小调|和聲小調|和声短調|화성단음계|Mineur harmonique|Harmonisches Moll|Menor armónica|Menor harmônico
+Dorian|Dorian|Dorian|ドリア旋法|도리안|Dorien|Dorisch|Dórico|Dórico
+Capo|变调夹|變調夾|カポ|카포|Capodastre|Kapodaster|Cejilla|Capotraste
+Shapes|指法|指法|押さえ方|코드 폼|Doigtés|Griffe|Posiciones|Posições
+Concert|实音|實音|実音|실음|Son réel|Klingend|Sonido real|Som real
+Set shortcut|固定到快捷键|固定到快捷鍵|キーに固定|단축키에 고정|Épingler à la touche|Auf Taste legen|Fijar a la tecla|Fixar na tecla
+Reset shortcut|恢复默认快捷键|恢復預設快捷鍵|キーをリセット|단축키 초기화|Réinitialiser la touche|Taste zurücksetzen|Restablecer tecla|Restaurar tecla
+Remove key mark|移除调号标记|移除調號標記|転調マークを削除|조 표시 삭제|Supprimer le repère|Tonartmarkierung entfernen|Quitar marca de tonalidad|Remover marca de tom
+Transpose chords too|同时移调和弦|同時移調和弦|コードも移調|코드도 이조|Transposer aussi les accords|Akkorde mit transponieren|Transportar también los acordes|Transpor também os acordes
+Keep pitches and recalculate numbers.|保留原和弦音高，重算级数。|保留原和弦音高，重算級數。|音の高さはそのまま、度数を更新します。|음높이는 유지하고 도수를 다시 계산합니다.|Les hauteurs restent identiques. Les degrés sont recalculés.|Tonhöhen bleiben gleich. Stufen werden neu berechnet.|Conserva las alturas y recalcula los grados.|Mantém as alturas e recalcula os graus.
+Hold a chord key for variations. Set shortcut pins one to the keypad.|长按和弦键选变体。用「固定到快捷键」保留常用和弦。|長按和弦鍵選變體。用「固定到快捷鍵」保留常用和弦。|キーを長押しすると別のコードが選べます。よく使うコードは固定できます。|코드 키를 길게 눌러 변형을 선택하세요. 자주 쓰는 코드는 키에 고정할 수 있습니다.|Maintenez une touche pour choisir une variante. Vous pouvez l’épingler à la touche.|Taste halten, um Varianten zu sehen. Häufige Akkorde können auf der Taste bleiben.|Mantén pulsada una tecla para ver variantes. Puedes fijar una a la tecla.|Segure uma tecla para ver variantes. Você pode fixar uma à tecla.
+Hook|Hook|Hook|フック|훅|Hook|Hook|Gancho|Hook
+Post-chorus|后副歌|後副歌|ポストコーラス|포스트 코러스|Post-refrain|Post-Chorus|Posestribillo|Pós-refrão
+Instrumental|器乐段|器樂段|インストゥルメンタル|연주 구간|Instrumental|Instrumentalteil|Instrumental|Instrumental
+Build-up|蓄势段|蓄勢段|ビルドアップ|빌드업|Montée|Build-up|Subida|Build-up
+Drop|Drop|Drop|ドロップ|드롭|Drop|Drop|Drop|Drop
+Breakdown|Breakdown|Breakdown|ブレイクダウン|브레이크다운|Breakdown|Breakdown|Breakdown|Breakdown
+Live chart layout|现场谱面样式|現場譜面樣式|ライブの譜面表示|라이브 악보 보기|Affichage en live|Live-Chart-Ansicht|Vista de directo|Vista ao vivo
+Full chart|整谱|整譜|全体表示|전체 악보|Grille complète|Ganzer Chart|Cifra completa|Cifra completa
+Large chords|大字|大字|大きなコード|큰 코드|Grands accords|Große Akkorde|Acordes grandes|Acordes grandes
+Pass %d of %d|第 %d 遍，共 %d 遍|第 %d 遍，共 %d 遍|%d / %d 回目|%d / %d회|Passage %d sur %d|Durchgang %d von %d|Vuelta %d de %d|Repetição %d de %d
+Starts next bar|从下一小节开始|從下一小節開始|次の小節から開始|다음 마디에서 시작|À la prochaine mesure|Ab nächstem Takt|En el próximo compás|No próximo compasso
+Start here on play|播放时从这里开始|播放時從這裡開始|再生時はここから|재생 시 여기서 시작|Démarre ici|Wiedergabe ab hier|Reproducción desde aquí|Reproduzir a partir daqui
+Chart ended|谱已结束|譜已結束|譜面の終わり|악보 끝|Fin de la grille|Chart zu Ende|Fin de la cifra|Fim da cifra
+Manual chart|手动翻谱|手動翻譜|手動で譜面を見る|수동 악보 보기|Lecture manuelle|Manuelles Blättern|Lectura manual|Leitura manual
+Resume following|继续跟谱|繼續跟譜|譜面追従を再開|악보 따라가기 재개|Reprendre le suivi|Mitlaufen fortsetzen|Reanudar seguimiento|Retomar acompanhamento
+Back to live|回到演奏位置|回到演奏位置|演奏位置に戻る|연주 위치로 돌아가기|Revenir au direct|Zur Live-Position|Volver al directo|Voltar ao vivo
+Continue here|从这里继续|從這裡繼續|ここから続ける|여기서 계속|Continuer ici|Hier fortsetzen|Continuar aquí|Continuar aqui
+Start here|从这里开始|從這裡開始|ここから開始|여기서 시작|Commencer ici|Hier starten|Empezar aquí|Começar aqui
+Beat view|拍点|拍點|拍の表示|박자 보기|Affichage des temps|Taktanzeige|Vista de pulsos|Vista de pulsos
+Restart chart|从头跟谱|從頭跟譜|譜面を最初から|악보 처음부터|Reprendre au début|Chart neu starten|Reiniciar cifra|Reiniciar cifra
+Share|分享|分享|共有|공유|Partager|Teilen|Compartir|Compartilhar
+Import song|导入歌曲|匯入歌曲|曲を読み込む|곡 가져오기|Importer le morceau|Song importieren|Importar canción|Importar música
+Added to song library|已添加到歌曲库|已加入歌曲庫|曲ライブラリに追加しました|곡 보관함에 추가했어요|Ajouté à la bibliothèque|Zur Songbibliothek hinzugefügt|Añadida a la biblioteca|Adicionada à biblioteca
+Couldn’t share song|无法分享歌曲|無法分享歌曲|曲を共有できませんでした|곡을 공유할 수 없어요|Impossible de partager le morceau|Song konnte nicht geteilt werden|No se pudo compartir la canción|Não foi possível compartilhar a música
+Couldn’t open song file|无法打开歌曲文件|無法打開歌曲檔案|曲ファイルを開けませんでした|곡 파일을 열 수 없어요|Impossible d’ouvrir le fichier du morceau|Songdatei konnte nicht geöffnet werden|No se pudo abrir el archivo de la canción|Não foi possível abrir o arquivo da música
+Beat unit|拍子单位|拍子單位|拍の単位|박자 단위|Unité de temps|Notenwert|Unidad de pulso|Unidade de pulso
+Section BPM|段落 BPM|段落 BPM|セクションのBPM|섹션 BPM|BPM de la section|Abschnitts-BPM|BPM de la sección|BPM da seção
+Section meter|段落拍号|段落拍號|セクションの拍子|섹션 박자표|Mesure de la section|Taktart des Abschnitts|Compás de la sección|Compasso da seção
+Section timing|段落节奏|段落節奏|セクションのテンポと拍子|섹션 템포와 박자|Tempo et mesure de la section|Tempo und Taktart des Abschnitts|Tempo y compás de la sección|Andamento e compasso da seção
+Play along|跟奏|跟奏|演奏|연주|Jouer|Mitspielen|Tocar|Tocar
+Add chord chart|添加和弦谱|加入和弦譜|コード譜を追加|코드 차트 추가|Ajouter une grille|Akkordschema hinzufügen|Añadir cifrado|Adicionar cifra
+For this song only|仅对当前歌曲生效|僅套用於這首歌|この曲のみ|이 곡에만 적용|Pour ce morceau uniquement|Nur für diesen Song|Solo para esta canción|Só para esta música
+Apply to all songs|应用到所有歌曲|套用至所有歌曲|すべての曲に適用|모든 곡에 적용|Appliquer à tous les morceaux|Auf alle Songs anwenden|Aplicar a todas las canciones|Aplicar a todas as músicas
+Apply these settings to all songs?|将这些设置应用到所有歌曲？|將這些設定套用至所有歌曲？|すべての曲にこの設定を適用しますか？|모든 곡에 이 설정을 적용할까요?|Appliquer ces réglages à tous les morceaux ?|Diese Einstellungen auf alle Songs anwenden?|¿Aplicar estos ajustes a todas las canciones?|Aplicar estes ajustes a todas as músicas?
+Apply|应用|套用|適用|적용|Appliquer|Anwenden|Aplicar|Aplicar
+Applies only to “%@”|仅应用于《%@》|僅套用至《%@》|「%@」にのみ適用|‘%@’에만 적용|Uniquement pour « %@ »|Gilt nur für „%@“|Solo se aplica a «%@»|Aplica-se apenas a “%@”
+Changes affect this song only|更改仅对本曲生效|變更僅套用至本曲|変更はこの曲にのみ適用されます|변경 사항은 이 곡에만 적용됩니다|Les modifications concernent uniquement ce morceau|Änderungen gelten nur für diesen Song|Los cambios solo afectan a esta canción|As alterações afetam apenas esta música
+or|或|或|または|또는|ou|oder|o|ou
+On|开|開|オン|켬|Activé|Ein|Sí|Ativado
+Chart display for|谱面显示设置|譜面顯示設定|譜面の表示設定|악보 표시 설정|Affichage de la grille pour|Akkordanzeige für|Vista de acordes para|Exibição das cifras para
+Scope|应用范围|套用範圍|適用範囲|적용 범위|Appliquer à|Geltungsbereich|Aplicar a|Aplicar a
+A song with this name already exists.|已有同名歌曲。|已有同名歌曲。|同じ名前の曲がすでにあります。|이 이름의 곡이 이미 있어요.|Une chanson porte déjà ce nom.|Ein Song mit diesem Namen existiert bereits.|Ya hay una canción con este nombre.|Já existe uma música com esse nome.
+Chords in this song|本曲和弦|本曲和弦|この曲のコード|이 곡의 코드|Accords de cette chanson|Akkorde dieses Songs|Acordes de esta canción|Acordes desta música
+Tap the gray chord to add it.|点灰色和弦即可填入。|點灰色和弦即可填入。|灰色のコードをタップして入力。|회색 코드를 눌러 입력하세요.|Touchez l’accord grisé pour l’ajouter.|Zum Einfügen den grauen Akkord antippen.|Toca el acorde gris para añadirlo.|Toque no acorde cinza para inseri-lo.
+Undo completion|撤销补全|復原補全|補完を取り消す|자동 완성 취소|Annuler la complétion|Ergänzung rückgängig|Deshacer autocompletado|Desfazer preenchimento
+Fill %@ · %@|填入%@ · %@|填入%@ · %@|%@ を入力 · %@|%@ 채우기 · %@|Insérer %@ · %@|%@ einfügen · %@|Insertar %@ · %@|Inserir %@ · %@
+Fill remaining %@|补完剩余%@|補完剩餘%@|残りの%@を入力|남은 %@ 채우기|Compléter les %@ restants|Verbleibende %@ einfügen|Completar los %@ restantes|Completar os %@ restantes
+Insert %@|插入%@|插入%@|%@を挿入|%@ 삽입|Insérer %@|%@ einfügen|Insertar %@|Inserir %@
+Sort by|排序方式|排序方式|並べ替え|정렬 기준|Trier par|Sortieren nach|Ordenar por|Ordenar por
+Recently opened|最近打开|最近開啟|最近開いた順|최근 연 순|Ouverture récente|Zuletzt geöffnet|Abiertas recientemente|Abertas recentemente
+Recently added|最近添加|最近加入|追加日が新しい順|최근 추가한 순|Ajout récent|Zuletzt hinzugefügt|Añadidas recientemente|Adicionadas recentemente
+Custom order|自定义顺序|自訂順序|カスタム順|사용자 지정 순서|Ordre personnalisé|Eigene Reihenfolge|Orden personalizado|Ordem personalizada
+Insert one line|只插入一行|只插入一行|1行だけ挿入|한 줄만 삽입|Insérer une ligne|Eine Zeile einfügen|Insertar una línea|Inserir uma linha
+Tap a chord or slide up for variations.|轻点录入，上滑选变体。|輕點輸入，上滑選變化和弦。|タップで入力、上にスライドでバリエーション。|탭하여 입력하거나 위로 밀어 변형을 선택하세요.|Touchez pour saisir, glissez vers le haut pour les variantes.|Zum Einfügen tippen, für Varianten nach oben streichen.|Toca para insertar o desliza hacia arriba para ver variantes.|Toque para inserir ou deslize para cima para ver variações.
+Chord variations|和弦变体|和弦變化|コードのバリエーション|코드 변형|Variantes de l’accord|Akkordvarianten|Variantes del acorde|Variações do acorde
+Minor numbers|小调编号|小調編號|短調の度数表記|단조 숫자 표기|Degrés en mineur|Stufen in Moll|Grados en menor|Graus em tom menor
+Rhythm|节奏|節奏|リズム|리듬|Rythme|Rhythmus|Ritmo|Ritmo
+Harmony|和声|和聲|ハーモニー|화성|Harmonie|Harmonie|Armonía|Harmonia
+Nashville numbers|纳什维尔级数|納許維爾級數|ナッシュビル・ナンバー|내슈빌 넘버|Degrés de Nashville|Nashville-Zahlen|Números de Nashville|Números de Nashville
+Time & key|节拍与调性|節拍與調性|テンポと調|박자와 조성|Tempo et tonalité|Tempo und Tonart|Tempo y tonalidad|Andamento e tonalidade
+Metronome|节拍器|節拍器|メトロノーム|메트로놈|Métronome|Metronom|Metrónomo|Metrônomo
+
+Song Library|歌曲库|歌曲庫|曲ライブラリ|곡 보관함|Bibliothèque de morceaux|Songbibliothek|Biblioteca de canciones|Biblioteca de músicas
+Last song|最后一首|最後一首|最後の曲|마지막 곡|Dernier morceau|Letzter Song|Última canción|Última música
+This name is reserved for the song library.|此名称仅供歌曲库使用。|此名稱僅供歌曲庫使用。|この名前は曲ライブラリ用です。|곡 보관함 전용 이름입니다.|Ce nom est réservé à la bibliothèque de morceaux.|Dieser Name ist für die Songbibliothek reserviert.|Este nombre está reservado para la biblioteca de canciones.|Este nome é reservado para a biblioteca de músicas.
+Follow|跟奏|跟奏|追従|따라가기|Suivre|Folgen|Seguir|Seguir
+Add chart|添加谱|加入譜|譜面追加|악보 추가|Ajouter|Hinzufügen|Añadir|Adicionar
+Edit chart|编辑谱|編輯譜|譜面編集|악보 편집|Modifier|Bearbeiten|Editar|Editar
+Hide tools|收起工具栏|收起工具列|ツールを閉じる|도구 접기|Masquer les outils|Werkzeuge ausblenden|Ocultar herramientas|Ocultar ferramentas
+Show tools|展开工具栏|展開工具列|ツールを開く|도구 펼치기|Afficher les outils|Werkzeuge einblenden|Mostrar herramientas|Mostrar ferramentas

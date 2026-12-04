@@ -11,12 +11,12 @@ final class InstrumentUITests: XCTestCase {
     func button(_ name: String) -> XCUIElement {
         // UIKit retains the presenting screen in the query tree beneath a full-screen cover.
         // Scope duplicated shortcuts to the visible surface instead of matching their label alone.
-        if ["Time signature", "Subdivision", "presets"].contains(name) {
+        if ["Meter", "Division", "presets"].contains(name) {
             let settings = app.buttons["Close settings"]
             let inSettings = settings.exists && settings.isHittable
             switch name {
-            case "Time signature": return app.buttons[inSettings ? "settings-meter" : "home-meter"]
-            case "Subdivision": return app.buttons[inSettings ? "settings-division" : "home-division"]
+            case "Meter": return app.buttons[inSettings ? "settings-meter" : "home-meter"]
+            case "Division": return app.buttons[inSettings ? "settings-division" : "home-division"]
             default: return app.buttons[inSettings ? "settings-presets" : "presets"]
             }
         }
@@ -36,7 +36,7 @@ final class InstrumentUITests: XCTestCase {
         }
         XCTAssertTrue(element.isHittable)
     }
-    func openMeter() { button("Time signature").tap() }
+    func openMeter() { button("Meter").tap() }
     func closeMeterToHome() { button("Close meter").tap() }
     func testMetricHierarchyInEvenModeAndGrouping() {
         let labels = (1...4).map { button("beat-\($0)").label }
@@ -74,12 +74,12 @@ final class InstrumentUITests: XCTestCase {
         button("Close settings").tap()
         XCTAssertTrue(button("beat-2").label.contains("secondary")); XCTAssertFalse(button("beat-3").exists)
         proof("Six eight two dotted quarter pulses")
-        button("Subdivision").tap()
+        button("Division").tap()
         XCTAssertTrue(button("3 clicks per beat").isSelected)
         proof("Compound subdivision choices")
         button("6 clicks per beat").tap()
         XCTAssertTrue(button("Close division").exists); button("Close division").tap()
-        button("Time signature").tap(); button("NOTE UNITS").tap(); button("Close settings").tap()
+        button("Meter").tap(); button("Note units").tap(); button("Close settings").tap()
         XCTAssertTrue(button("beat-4").label.contains("secondary"))
         for n in [2,3,5,6] { XCTAssertTrue(button("beat-\(n)").label.contains("weak")) }
         proof("Six eight strong first secondary fourth")
@@ -94,13 +94,13 @@ final class InstrumentUITests: XCTestCase {
     }
     func testSimpleHomeAndImmediateSelections() {
         proof("Simple ivory home")
-        XCTAssertTrue(button("Time signature").isHittable)
-        button("Time signature").tap(); button("meter-3-4").tap()
+        XCTAssertTrue(button("Meter").isHittable)
+        button("Meter").tap(); button("meter-3-4").tap()
         XCTAssertFalse(button("Close meter").exists)
-        XCTAssertEqual(button("Time signature").value as? String, "3/4")
+        XCTAssertEqual(button("Meter").value as? String, "3/4")
         XCTAssertTrue(button("beat-3").exists); XCTAssertFalse(button("beat-4").exists)
-        button("Time signature").tap(); button("meter-4-4").tap()
-        XCTAssertTrue(button("Subdivision").isHittable)
+        button("Meter").tap(); button("meter-4-4").tap()
+        XCTAssertTrue(button("Division").isHittable)
         XCTAssertTrue(button("presets").isHittable)
         button("transport").tap(); XCTAssertEqual(button("transport").label, "Stop metronome")
         proof("Bright active beat lamp")
@@ -109,10 +109,10 @@ final class InstrumentUITests: XCTestCase {
         button("decrease").tap(); assertTempo(96)
         button("tap").tap()
         button("settings").tap(); proof("Essential settings"); button("Close settings").tap()
-        button("Subdivision").tap(); proof("Immediate subdivision choices")
+        button("Division").tap(); proof("Immediate subdivision choices")
         XCTAssertFalse(button("panelApply").exists)
         button("3 clicks per beat").tap(); XCTAssertTrue(button("Close division").exists); button("Close division").tap()
-        button("Subdivision").tap(); XCTAssertTrue(button("3 clicks per beat").isSelected); button("Close division").tap()
+        button("Division").tap(); XCTAssertTrue(button("3 clicks per beat").isSelected); button("Close division").tap()
         button("settings").tap(); button("practice").tap(); proof("Progressive practice settings")
         XCTAssertFalse(button("START, 60 BPM").exists)
         button("COUNT IN, OFF").tap(); button("2").tap()
@@ -214,9 +214,9 @@ final class InstrumentUITests: XCTestCase {
         reveal(button("Note value /8")); button("Note value /8").tap(); proof("Custom meter immediate edits")
         XCTAssertFalse(button("panelApply").exists)
         closeMeterToHome(); XCTAssertTrue(button("beat-7").exists)
-        button("Subdivision").tap()
+        button("Division").tap()
         button("3 clicks per beat").tap(); button("Close division").tap()
-        button("Subdivision").tap(); XCTAssertTrue(button("3 clicks per beat").isSelected)
+        button("Division").tap(); XCTAssertTrue(button("3 clicks per beat").isSelected)
         button("Close division").tap()
     }
     func testSettingsPanelsAndDarkPlayback() {
@@ -307,13 +307,13 @@ final class InstrumentUITests: XCTestCase {
         button("presets").tap(); deletePreset("AUDIT PRESET"); button("KEEP").tap()
         XCTAssertTrue(button("Options for AUDIT PRESET").exists)
         deletePreset("AUDIT PRESET"); button("DELETE").tap(); button("Close presets").tap()
-        XCTAssertEqual(button("presets").value as? String, "PRESETS / SAVE A RHYTHM")
+        XCTAssertEqual(button("presets").value as? String, "Presets")
     }
     func testGapControlsHapticsAndTupletNotation() {
-        button("Subdivision").tap(); proof("Simple triplet numeral")
+        button("Division").tap(); proof("Simple triplet numeral")
         button("3 clicks per beat").tap(); button("Close division").tap(); proof("Home triplet numeral")
-        button("Time signature").tap(); button("meter-6-8").tap()
-        button("Subdivision").tap(); proof("Compound duplet numeral")
+        button("Meter").tap(); button("meter-6-8").tap()
+        button("Division").tap(); proof("Compound duplet numeral")
         button("2 clicks per beat").tap(); button("Close division").tap()
         button("settings").tap(); button("practice").tap()
         button("practice-gap").tap(); button("SOUND / SILENCE-on").tap()
@@ -333,7 +333,7 @@ final class InstrumentUITests: XCTestCase {
 
     func testLiveDivisionAndMeterComparisonKeepsContext() {
         button("transport").tap()
-        button("Subdivision").tap()
+        button("Division").tap()
         for division in [2,3,4,1] {
             button("\(division) clicks per beat").tap()
             XCTAssertTrue(button("Close division").isHittable)
@@ -348,15 +348,15 @@ final class InstrumentUITests: XCTestCase {
         proof("Live division clean labels and current selection")
         button("Close division").tap()
         XCTAssertEqual(button("transport").label, "Stop metronome")
-        button("Time signature").tap()
+        button("Meter").tap()
         for meter in ["meter-3-4","meter-6-8"] {
             button(meter).tap(); XCTAssertTrue(button("Close meter").isHittable)
             XCTAssertTrue(button(meter).isSelected)
         }
-        button("NOTE UNITS").tap(); XCTAssertTrue(button("NOTE UNITS").isSelected)
-        button("BIG BEATS").tap(); XCTAssertTrue(button("BIG BEATS").isSelected)
+        button("Note units").tap(); XCTAssertTrue(button("Note units").isSelected)
+        button("Big beats").tap(); XCTAssertTrue(button("Big beats").isSelected)
         button("Close meter").tap()
-        button("settings").tap(); button("DARK").tap(); button("Close settings").tap(); button("Subdivision").tap()
+        button("settings").tap(); reveal(button("theme-dark")); button("theme-dark").tap(); button("Close settings").tap(); button("Division").tap()
         for division in [2,6,3,1] {
             button("\(division) clicks per beat").tap()
             XCTAssertTrue(button("Close division").isHittable)
@@ -365,10 +365,10 @@ final class InstrumentUITests: XCTestCase {
         proof("Live compound division graphite")
         button("Close division").tap()
         XCTAssertEqual(button("transport").label, "Stop metronome")
-        button("Subdivision").tap(); XCTAssertTrue(button("1 clicks per beat").isSelected)
+        button("Division").tap(); XCTAssertTrue(button("1 clicks per beat").isSelected)
         button("Close division").tap(); button("transport").tap()
         // Stopped setup also stays open until explicitly closed.
-        button("Subdivision").tap(); button("3 clicks per beat").tap()
+        button("Division").tap(); button("3 clicks per beat").tap()
         XCTAssertTrue(button("Close division").exists); button("Close division").tap()
     }
     func testLivePresetComparisonAndUniqueSoundLibrary() {
@@ -407,25 +407,25 @@ final class InstrumentUITests: XCTestCase {
 
     func testDivisionNotationProportions() {
         for division in [1,2,3,4] {
-            button("Subdivision").tap(); proof("Simple division choices")
+            button("Division").tap(); proof("Simple division choices")
             button("\(division) clicks per beat").tap()
             XCTAssertTrue(button("Close division").exists); button("Close division").tap()
             proof("Simple home division \(division)")
         }
-        button("Time signature").tap(); button("meter-6-8").tap()
+        button("Meter").tap(); button("meter-6-8").tap()
         button("settings").tap(); button("DARK").tap(); button("Close settings").tap()
         button("transport").tap()
         for division in [1,2,3,6] {
-            button("Subdivision").tap(); button("\(division) clicks per beat").tap()
+            button("Division").tap(); button("\(division) clicks per beat").tap()
             XCTAssertTrue(button("\(division) clicks per beat").isSelected)
             proof("Compound division choices")
             button("Close division").tap()
             XCTAssertEqual(button("transport").label, "Stop metronome")
             proof("Compound home division \(division)")
         }
-        button("Time signature").tap(); button("NOTE UNITS").tap(); button("Close meter").tap()
+        button("Meter").tap(); button("Note units").tap(); button("Close meter").tap()
         for division in [1,2,3,4] {
-            button("Subdivision").tap(); button("\(division) clicks per beat").tap()
+            button("Division").tap(); button("\(division) clicks per beat").tap()
             proof("Note units choices \(division)")
             button("Close division").tap(); proof("Note units home \(division)")
         }

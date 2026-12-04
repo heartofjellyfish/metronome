@@ -15,8 +15,8 @@ struct PedalSettingsView: View {
         VStack(spacing: 0) {
             HStack(spacing: 16) {
                 Button { pedal.cancelLearning(); close() } label: {
-                    Image(systemName: "chevron.left").font(.system(size: 19, weight: .medium)).frame(width: 44, height: 44)
-                }.buttonStyle(.plain).accessibilityLabel("Done").accessibilityIdentifier("close-panel")
+                    ActionIconLabel.back
+                }.buttonStyle(.plain).accessibilityIdentifier("close-panel")
                 Text("Pedal setup").font(.system(size: 25, weight: .semibold))
                 Spacer()
             }.padding(.horizontal, 12).padding(.vertical, 12)
@@ -53,7 +53,11 @@ struct PedalSettingsView: View {
                 NavigationStack {
                     BluetoothMIDIPicker()
                         .navigationTitle(Text("Connect MIDI pedal"))
-                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { midiPicker = false } } }
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button { midiPicker = false } label: { ActionIconLabel.done }
+                            }
+                        }
                 }
             }
     }

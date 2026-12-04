@@ -3,17 +3,20 @@ import SwiftUI
 /// Live starts with the musician's repertoire; opening a list never changes playback.
 struct LiveModeHome: View {
     @ObservedObject var model: MetronomeModel
+    @EnvironmentObject private var songFiles: SongFilePresenter
     let open: (InstrumentPanelKind) -> Void
     let openSong: (UUID, LiveSetlistAction) -> Void
     let openSetlist: (UUID?, LiveSetlistAction) -> Void
     @State private var bookmarks = ListBookmarks()
     @State private var recentSongOpen = false
-    @State private var standalone = true
+    @State private var returnAnchor: ListBookmarks.Anchor?
+    @State private var libraryRevision = 0
     @State private var songsTab = false
     @GestureState private var historySwipe: CGFloat = 0
     @AppStorage("lastPlayedLiveSongID") private var lastPlayedID = ""
     @AppStorage("lastPlayedLiveSetlistID") private var lastSetlistID = ""
     var p: InstrumentPalette { InstrumentPalette(dark: model.dark) }
+    @AppStorage(SongLibrarySort.preference) private var librarySort = SongLibrarySort.custom
     private var songs: [SavedPreset] { model.songLibrary }
     private var recentSong: SavedPreset? {
         songs.first { $0.id.uuidString == lastPlayedID } ?? model.recentSongs.first
@@ -72,8 +75,10 @@ struct LiveModeHome: View {
             }
             if model.playing { SettingsPlaybackBar(model: model, p: p) }
         }.padding(.horizontal, 26).padding(.bottom, 18).foregroundStyle(p.ink)
-            .fullScreenCover(isPresented: $recentSongOpen) {
-                PerformanceView(model: model, fromSongLibrary: standalone, back: { recentSongOpen = false })
+            .fullScreenCover(isPresented: $recentSongOpen, onDismiss: {
+                if let returnAnchor { bookmarks.pages["live-songs"] = returnAnchor; libraryRevision += 1; self.returnAnchor = nil }
+            }) {
+                PerformanceView(model: model, back: { recentSongOpen = false })
             }
     }
     private func tab(_ title: String, songs: Bool) -> some View {
@@ -96,11 +101,11 @@ struct LiveModeHome: View {
         Group {
             if let song = recentSong {
                 Button {
-                    if model.selectedSongID != song.id || model.activeSetlistID != recentSetlist?.id {
-                        if let list = recentSetlist { model.loadSong(song, from: list.id) }
-                        else { model.loadStandaloneSong(song.id) }
+                    if let list = recentSetlist {
+                        if model.selectedSongID != song.id || model.activeSetlistID != list.id { model.loadSong(song, from: list.id) }
+                    } else {
+                        model.beginLibraryPerformance(song.id, order: model.sortedLibrary(librarySort).map(\.id), resume: true)
                     }
-                    standalone = recentSetlist == nil
                     recentSongOpen = true
                 } label: {
                     HStack(spacing: 14) {
@@ -130,12 +135,15 @@ struct LiveModeHome: View {
         lastSetlistID = ""
     }
     private var songCatalog: some View {
-        CatalogList(items: songs, p: p, bookmarks: bookmarks, page: "live-songs", compactMargins: true, swipeActions: { song in
-            songLibraryActions(song, edit: { openSong(song.id, .edit) }, delete: { openSong(song.id, .delete) })
+        let entries = model.sortedLibrary(librarySort)
+        return CatalogList(items: entries, p: p, bookmarks: bookmarks, page: "live-songs", compactMargins: true, swipeActions: { song in
+            songLibraryActions(song, edit: { openSong(song.id, .edit) },
+                               share: { songFiles.share(song) },
+                               delete: { openSong(song.id, .delete) })
         }, row: { _, song in
             Button {
-                model.loadStandaloneSong(song.id)
-                standalone = true
+                returnAnchor = bookmarks.pages["live-songs"]
+                model.beginLibraryPerformance(song.id, order: entries.map(\.id))
                 recentSongOpen = true
             } label: {
                 HStack(spacing: 12) {
@@ -148,7 +156,7 @@ struct LiveModeHome: View {
                     Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(p.muted)
                 }.padding(.horizontal, 14).frame(minHeight: 68).contentShape(Rectangle())
             }.buttonStyle(InsetRowButtonStyle(p: p)).accessibilityIdentifier("live-song-\(song.id)")
-        }, above: { EmptyView() }, below: { EmptyView() })
+        }, above: { EmptyView() }, below: { EmptyView() }).id(libraryRevision)
     }
 
     private var catalog: some View {
@@ -188,8 +196,10 @@ func setlistActions(_ list: SongSetlist, edit: @escaping () -> Void, delete: @es
 }
 
 /// Shared by the Live shelf, library swipe, and library edit controls.
-func songLibraryActions(_ song: SavedPreset, edit: @escaping () -> Void, delete: @escaping () -> Void) -> [CatalogRowAction] {
+func songLibraryActions(_ song: SavedPreset, edit: @escaping () -> Void, share: @escaping () -> Void,
+                        delete: @escaping () -> Void) -> [CatalogRowAction] {
     [CatalogRowAction(id: "library-edit-" + song.name, title: "Edit", icon: "pencil", perform: edit),
+     CatalogRowAction(id: "library-share-" + song.name, title: "Share", icon: "square.and.arrow.up", perform: share),
      CatalogRowAction(id: "library-delete-" + song.name, title: "Delete", icon: "trash", destructive: true, perform: delete)]
 }
 

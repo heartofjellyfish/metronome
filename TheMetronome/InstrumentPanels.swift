@@ -55,6 +55,8 @@ struct InstrumentPanel: View {
     @State private var customMeter = false
     @State private var polyrhythmSoundLane: Int?
     @State private var choosingPolyReference = false
+    @State private var divisionChanged = false
+    @State private var discardDraft = false
     @State private var divisionEditing = false
     @State private var returnRoutes: [InstrumentPanelKind] = []
     private var returnsToPractice: Bool { !returnRoutes.isEmpty }
@@ -92,9 +94,9 @@ struct InstrumentPanel: View {
     }
     private var showsBack: Bool { [.ramp, .gap, .polyrhythm, .countIn, .presets].contains(kind) || returnsToPractice || polyrhythmSoundLane != nil || divisionEditing }
     private var navigationKey: some View {
-        let destination = divisionEditing ? "Back to subdivisions" : polyrhythmSoundLane != nil ? "Back to polyrhythm" : "Back to practice"
+        let destination = divisionEditing ? "Back to division" : polyrhythmSoundLane != nil ? "Back to polyrhythm" : "Back to practice"
         return Button(action: dismiss) {
-            Image(systemName: showsBack ? "chevron.left" : "xmark")
+            Image(systemName: showsBack ? "chevron.backward" : "xmark")
                 .font(.system(size: 18, weight: .light)).frame(width: 44, height: 44)
         }.buttonStyle(HardwareButtonStyle(p: p, radius: 9))
             .accessibilityLabel(showsBack ? L10n.text(destination) : L10n.format("Close %@", kind.title.lowercased()))
@@ -113,7 +115,7 @@ struct InstrumentPanel: View {
                         }
                         Spacer(minLength: 5)
                         if !showsBack { navigationKey }
-                    }.padding(.horizontal, 23).padding(.vertical, kind == .polyrhythm ? 12 : 23)
+                    }.editorHeaderSwipe { if divisionEditing || savingPreset { dismiss() } }.padding(.horizontal, 23).padding(.vertical, kind == .polyrhythm ? 12 : 23)
                     Rectangle().fill(p.edge.opacity(0.45)).frame(height: 0.5).padding(.horizontal, 23)
                     if kind == .polyrhythm && polyrhythmSoundLane == nil {
                         VStack(spacing: 10) {
@@ -155,6 +157,7 @@ struct InstrumentPanel: View {
             }.foregroundStyle(p.ink)
         }.transition(.identity)
             .preferredColorScheme(model.dark ? .dark : .light)
+            .discardAlert($discardDraft) { presetName = ""; savingPreset = false; finishDismiss() }
             .onAppear { beginTraining(kind) }
             .onDisappear { finishTraining() }
     }
@@ -256,7 +259,7 @@ struct InstrumentPanel: View {
                 dismiss()
             }.id(kind)
         case .meter: meterPicker
-        case .division: DivisionPanel(rhythm: $model.rhythm, editing: $divisionEditing, playing: model.playing, p: p, audition: model.auditionDivision, stopPreview: model.endSoundPreview)
+        case .division: DivisionPanel(rhythm: $model.rhythm, editing: $divisionEditing, draftChanged: $divisionChanged, playing: model.playing, p: p, audition: model.auditionDivision, stopPreview: model.endSoundPreview)
         case .countIn, .every, .increment: quantityPicker
         case .practice: practicePanel
         case .ramp: rampPanel
@@ -346,7 +349,7 @@ struct InstrumentPanel: View {
                     .font(.system(size: 12, design: .monospaced)).textInputAutocapitalization(.sentences)
                     .autocorrectionDisabled().focused($naming).submitLabel(.done)
                     .onSubmit { savePreset() }.padding(15).insetPanel(p, radius: 9)
-                Button { savePreset() } label: { Image(systemName: "plus").font(.system(size: 22, weight: .light)).frame(width: 47, height: 47) }
+                Button { savePreset() } label: { ActionIconLabel.save.frame(width: 47, height: 47) }
                     .buttonStyle(HardwareButtonStyle(p: p)).disabled(presetName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .opacity(presetName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
                     .accessibilityLabel("Save current rhythm").accessibilityIdentifier("save-preset")
@@ -355,7 +358,7 @@ struct InstrumentPanel: View {
                 HStack {
                     Spacer()
                     Button { savingPreset = true; naming = true } label: {
-                        Label("Save current", systemImage: "bookmark").padding(.horizontal, 16).frame(minHeight: 44)
+                        ActionIconLabel(title: "Save current", symbol: "bookmark")
                     }.buttonStyle(HardwareButtonStyle(p: p)).accessibilityIdentifier("save-current-preset")
                 }
             }
@@ -369,7 +372,11 @@ struct InstrumentPanel: View {
             if let presetNotice { Text(presetNotice).font(.subheadline).foregroundStyle(p.muted) }
             if let source = addingPreset {
                 VStack(spacing: 12) {
-                    HStack { Text("Add to setlist").font(.headline); Spacer(); Button("Cancel") { addingPreset = nil } }
+                    HStack {
+                        Text("Add to setlist").font(.headline)
+                        Spacer()
+                        Button { addingPreset = nil } label: { ActionIconLabel.cancel }
+                    }
                     if model.setlists.isEmpty { Text("Create a setlist first.").font(.subheadline).foregroundStyle(p.muted) }
                     ForEach(model.setlists) { list in
                         Button { model.importPreset(source, into: list.id); addingPreset = nil; presetNotice = L10n.text(source.rhythm.hasPracticeEffects ? "Song added. Practice effects stay in the preset." : "Added to setlist.") } label: {
@@ -422,8 +429,7 @@ struct InstrumentPanel: View {
             }.insetPanel(p, radius: 14)
             if !model.presets.isEmpty {
                 Button { editingPresets.toggle() } label: {
-                    Label(editingPresets ? "Done" : "Edit", systemImage: editingPresets ? "checkmark" : "pencil")
-                        .padding(.horizontal, 16).frame(minHeight: 44)
+                    ActionIconLabel(title: editingPresets ? "Done" : "Edit", symbol: editingPresets ? "checkmark" : "pencil")
                 }.buttonStyle(HardwareButtonStyle(p: p))
             }
         }
@@ -446,7 +452,12 @@ struct InstrumentPanel: View {
     }
     // Live comparison keeps context; a stopped one-off choice returns to the instrument.
     private func finishLiveSelection() { if !model.playing { dismiss() } }
-    private func dismiss() { model.endSoundPreview(); if divisionEditing { divisionEditing = false; return }; if polyrhythmSoundLane != nil { polyrhythmSoundLane = nil; return }; if let previous = returnRoutes.popLast() { if previous == .practice { finishTraining() }; kind = previous; return }; naming = false; if kind == .audio { model.error = nil }; close() }
+    private func dismiss() {
+        if (divisionEditing && divisionChanged) || (savingPreset && !presetName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+            discardDraft = true
+        } else { finishDismiss() }
+    }
+    private func finishDismiss() { model.endSoundPreview(); if divisionEditing { divisionEditing = false; return }; if polyrhythmSoundLane != nil { polyrhythmSoundLane = nil; return }; if let previous = returnRoutes.popLast() { if previous == .practice { finishTraining() }; kind = previous; return }; naming = false; if kind == .audio { model.error = nil }; close() }
     private func commitButton(_ title: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
         PanelCommitButton(title: title, enabled: enabled, p: p, action: action)
     }
@@ -656,7 +667,7 @@ struct MeterPicker: View {
                             .accessibilityAddTraits(denominator == unit ? .isSelected : [])
                     }
                 }
-                if !Rhythm.groupingOptions(selected).isEmpty {
+                if !Rhythm.groupingOptions(selected).isEmpty && !rhythm.usesCompoundPulse {
                     SectionLabel(text: "GROUPING", p: p)
                     HStack(spacing: 9) {
                         ForEach(Rhythm.groupingOptions(selected), id: \.self) { option in

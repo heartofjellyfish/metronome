@@ -66,7 +66,12 @@ struct Rhythm: Codable, Equatable {
     }
     var grouping: [Int]?
     static func groupingOptions(_ numerator: Int) -> [[Int]] {
-        numerator == 5 ? [[3, 2], [2, 3]] : numerator == 7 ? [[2, 2, 3], [2, 3, 2], [3, 2, 2]] : []
+        switch numerator {
+        case 5: [[3, 2], [2, 3]]
+        case 7: [[2, 2, 3], [2, 3, 2], [3, 2, 2]]
+        case 9: [[3, 3, 3], [2, 2, 2, 3]]
+        default: []
+        }
     }
     var effectiveGrouping: [Int] {
         let options = Self.groupingOptions(beats)
@@ -77,7 +82,7 @@ struct Rhythm: Codable, Equatable {
     func metricalStrength(_ beat: Int) -> Int {
         if beat == 0 { return 2 }
         if usesCompoundPulse { return (pulseCount == 2 && beat == 1) || (pulseCount == 4 && beat == 2) ? 4 : 1 }
-        if isCompound {
+        if isCompound && !usesAdditiveNine {
             if beat % 3 != 0 { return 3 }
             return (beats == 6 && beat == 3) || (beats == 12 && beat == 6) ? 4 : 1
         }
@@ -89,6 +94,7 @@ struct Rhythm: Codable, Equatable {
         }
         return 1
     }
+    private var usesAdditiveNine: Bool { beats == 9 && grouping == [2, 2, 2, 3] && !usesCompoundPulse }
     func displayStrength(_ beat: Int) -> Int { metricalStrength(beat) }
 
     func withDivision(from other: Rhythm) -> Rhythm {
@@ -191,7 +197,7 @@ struct Rhythm: Codable, Equatable {
         guard followsMeter else { return 1 }
         let main = beatStrength(beat, counting: counting)
         guard main != 0 else { return 0 }
-        let expanded = isCompound && !usesCompoundPulse
+        let expanded = isCompound && !usesCompoundPulse && !usesAdditiveNine
         let parent = expanded && main != 2 ? beatStrength(beat - beat % 3, counting: counting) : main
         // A muted neighbouring group start must not silence independently enabled note units.
         let role = parent == 0 ? metricalStrength(beat - beat % 3) : parent
@@ -242,6 +248,14 @@ struct Rhythm: Codable, Equatable {
     }
 }
 
+struct SectionClockPosition {
+    var anchor: Int
+    var limit: Double
+    var ended: Bool
+    var cue: Int
+    var rhythm: Rhythm
+}
+
 struct ClockEvent {
     let beat: Int
     let bar: Int
@@ -256,12 +270,32 @@ struct ClockEvent {
     var cyclePosition: Double = 0
     var renderTime: TimeInterval = 0
     var cycleDuration: Double = 1
+    var section: SectionClockPosition? = nil
 
     /// Two revolutions: paint on the first, erase on the second.
     func continuousSweep(at time: TimeInterval) -> Double {
         let elapsed = renderTime > 0 && cycleDuration > 0 ? (time - renderTime) / cycleDuration : 0
         let position = (Double(cycleIndex % 2) + cyclePosition + elapsed).truncatingRemainder(dividingBy: 2)
         return position < 0 ? position + 2 : position
+    }
+
+    func chartUnits(at time: TimeInterval, rhythm: Rhythm) -> Double {
+        let unitsPerPulse = Double(rhythm.beats) / Double(rhythm.pulseCount)
+        let pulses = Double(bar * rhythm.pulseCount + beat)
+        let divisions = Double(rhythm.clockDivisions)
+        let ticks = (pulses + cyclePosition) * divisions
+        let elapsed = renderTime > 0 && cycleDuration > 0 ? (time - renderTime) / cycleDuration * divisions : 0
+        // Convert through swing's long/short pair, so each subdivision still meets
+        // the click even when a newly published audio event lies ahead of the UI.
+        let ratio = rhythm.crossCount == 0 ? rhythm.swingRatio : 0.5
+        let pair = floor((ticks + 1e-8) / 2)
+        let phase = max(0, ticks - 2 * pair)
+        let recorded = phase <= 1 ? phase * 2 * ratio : 2 * ratio + (phase - 1) * 2 * (1 - ratio)
+        let timeTicks = pair * 2 + recorded + elapsed
+        let currentPair = floor(timeTicks / 2)
+        let phaseTime = timeTicks - 2 * currentPair
+        let logical = phaseTime <= 2 * ratio ? phaseTime / (2 * ratio) : 1 + (phaseTime - 2 * ratio) / (2 * (1 - ratio))
+        return max(0, (2 * currentPair + logical) / divisions * unitsPerPulse)
     }
 
     func continuousCycle(at time: TimeInterval) -> Double {
@@ -306,9 +340,12 @@ final class SampleClock {
         }
         rhythm = value
     }
-    func reset(_ value: Rhythm, barLimit: Int? = nil) {
+    var nextTickIsDownbeat: Bool { (tick + 1).isMultiple(of: rhythm.pulseCount * rhythm.clockDivisions) }
+    var nextTickPhase: Double { framesUntilTick }
+
+    func reset(_ value: Rhythm, barLimit: Int? = nil, phase: Double = 0) {
         rhythm = value; tempo = value.ramp ? value.start : value.bpm
-        tick = -1; framesUntilTick = 0; first = true
+        tick = -1; framesUntilTick = phase; first = true
         lastRampBar = -1; countInBars = value.countIn; self.barLimit = barLimit
         humanizer = DynamicHumanizer()
     }
@@ -371,7 +408,7 @@ final class SampleClock {
             : (rhythm.crossCount > 0 ? 1 : rhythm.subdivisionGainScale(beat: beat, division: position / step, counting: counting)) * variation
         let lower = crossHit && !silent && mainStrength > 0 ? (primary ? 2 : 1) : 0
         let third = rhythm.crossCount > 0 && rhythm.polyrhythmThird != nil && position % (rhythm.clockDivisions / max(1, rhythm.polyrhythmThird ?? 1)) == 0 && !silent ? (primary ? 2 : 1) : 0
-        return (ClockEvent(beat: beat, bar: practiceBar, bpm: tempo, countIn: counting, silent: silent, gainScale: gainScale, hitInterval: interval * swingScale, thirdStrength: third, crossStrength: lower, cycleIndex: tick / rhythm.clockDivisions, cyclePosition: Double(position) / Double(rhythm.clockDivisions)), strength)
+        return (ClockEvent(beat: beat, bar: practiceBar, bpm: tempo, countIn: counting, silent: silent, gainScale: gainScale, hitInterval: interval * swingScale, thirdStrength: third, crossStrength: lower, cycleIndex: tick / rhythm.clockDivisions, cyclePosition: Double(position) / Double(rhythm.clockDivisions), cycleDuration: cycle), strength)
     }
 }
 

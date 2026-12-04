@@ -504,12 +504,17 @@ final class StageFeatureTests: XCTestCase {
                         + (0..<secondary).map { Int(ceil(Double($0) * beatFrames / Double(secondary) - 0.000001)) }).sorted()
                     XCTAssertEqual(hits.count, expected.count, "\(base):\(secondary) at \(bpm)")
                     for (actual, target) in zip(hits, expected) { XCTAssertLessThanOrEqual(abs(actual - target), 1) }
-                    // Meter accents silence ordinary subdivisions. The polyrhythm has independent voices.
+                    // Polyrhythm has independent lane mutes. Muting metronome beats
+                    // must preserve the timing and attacks of this polyrhythm.
                     r.accents = Array(repeating: 0, count: 12)
                     clock.reset(r)
-                    let firstPulse = try XCTUnwrap(clock.advance())
-                    XCTAssertGreaterThan(firstPulse.1, 0)
-                    XCTAssertGreaterThan(firstPulse.0.crossStrength, 0)
+                    var independentHits: [Int] = []
+                    for frame in 0..<Int(ceil(beatFrames)) {
+                        if let (event, strength) = clock.advance(), strength > 0 || event.crossStrength > 0 {
+                            independentHits.append(frame)
+                        }
+                    }
+                    XCTAssertEqual(independentHits, hits)
                     r.crossRhythm = nil
                     clock.reset(r)
                     for _ in 0..<Int(ceil(beatFrames)) { if let (_, s) = clock.advance() { XCTAssertEqual(s, 0) } }

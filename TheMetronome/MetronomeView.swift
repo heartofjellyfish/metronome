@@ -14,6 +14,7 @@ struct TheMetronomeApp: App {
 
 struct MetronomeView: View {
     @ObservedObject var model: MetronomeModel
+    @StateObject private var songFiles = SongFilePresenter()
     @State private var settings = false
     @State private var visibleTunerInstrument: TunerInstrumentSelection?
     @State private var tunerPanel: TunerView.Panel?
@@ -136,6 +137,9 @@ struct MetronomeView: View {
                 }
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)
+            .environmentObject(songFiles)
+            .background { SongFileAnchor(presenter: songFiles).accessibilityHidden(true) }
+            .onOpenURL { songFiles.review($0, in: model) }
             .onAppear {
                 #if DEBUG
                 if ProcessInfo.processInfo.arguments.contains("--modes") { modesOpen = true }
@@ -275,10 +279,10 @@ struct MetronomeView: View {
 
             Button { present(.meter) } label: { selector("METER", value: "\(model.rhythm.beats)/\(model.rhythm.denominator)") }
                 .buttonStyle(HardwareButtonStyle(p: p, radius: 9)).frame(width: 170, height: 61).position(x: 112, y: 576)
-                .accessibilityLabel("Time signature").accessibilityIdentifier("home-meter").accessibilityValue("\(model.rhythm.beats)/\(model.rhythm.denominator)")
+                .accessibilityLabel(Text(L10n.text("METER"))).accessibilityIdentifier("home-meter").accessibilityValue("\(model.rhythm.beats)/\(model.rhythm.denominator)")
             Button { present(.division) } label: { selector("DIVISION", value: "") }
                 .buttonStyle(HardwareButtonStyle(p: p, radius: 9)).frame(width: 167, height: 61).position(x: 304, y: 576)
-                .accessibilityLabel("Subdivision").accessibilityIdentifier("home-division")
+                .accessibilityLabel(Text(L10n.text("DIVISION"))).accessibilityIdentifier("home-division")
 
             Button { model.toggle(); model.tickFeedback() } label: {
                 Group {

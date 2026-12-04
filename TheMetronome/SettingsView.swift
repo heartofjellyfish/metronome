@@ -85,6 +85,27 @@ struct SettingsView: View {
                                     designKeys.frame(maxWidth: 260).frame(height: 46)
                                 }
                             }
+                            Menu {
+                                ForEach(LiveChartLayout.allCases, id: \.self) { layout in
+                                    Button {
+                                        model.liveChartLayout = layout
+                                    } label: {
+                                        if layout == model.liveChartLayout {
+                                            Label(L10n.text(layout.title), systemImage: "checkmark")
+                                        } else {
+                                            Text(L10n.text(layout.title))
+                                        }
+                                    }.accessibilityIdentifier("live-chart-layout-\(layout.rawValue)")
+                                }
+                            } label: {
+                                HStack {
+                                    Text("Live chart layout").technical(11, spacing: 0.8)
+                                    Spacer(minLength: 8)
+                                    Text(L10n.text(model.liveChartLayout.title)).font(.footnote)
+                                    Image(systemName: "chevron.up.chevron.down").font(.caption)
+                                }.lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 14).frame(minHeight: 44)
+                            }.buttonStyle(HardwareButtonStyle(p: p))
+                                .accessibilityIdentifier("settings-live-chart-layout")
                         }
                         VStack(spacing: 16) {
                             settingsHeading("General")

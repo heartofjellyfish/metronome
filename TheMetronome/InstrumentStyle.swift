@@ -71,6 +71,81 @@ enum InstrumentType {
     static func value(_ size: CGFloat) -> Font { .custom(valueFontName, size: size) }
 }
 
+struct ActionIconLabel: View {
+    let title: LocalizedStringKey
+    let symbol: String
+
+    static var back: Self { Self(title: "Back", symbol: "chevron.backward") }
+    static var edit: Self { Self(title: "Edit", symbol: "pencil") }
+    static var cancel: Self { Self(title: "Cancel", symbol: "xmark") }
+    static var save: Self { Self(title: "Save", symbol: "checkmark") }
+    static var done: Self { Self(title: "Done", symbol: "checkmark") }
+
+    var body: some View {
+        Label(title, systemImage: symbol)
+            .labelStyle(.iconOnly)
+            .font(.system(size: 17, weight: .medium))
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+    }
+}
+
+/// Equal action slots keep the title on the sheet's centerline even with one action.
+extension View {
+    /// Custom editor cards live inside overlays. Only their header handles a pull to close.
+    func editorHeaderSwipe(_ action: @escaping () -> Void) -> some View {
+        contentShape(Rectangle()).simultaneousGesture(DragGesture(minimumDistance: 18).onEnded { value in
+            if value.translation.height > 50 && value.translation.height > abs(value.translation.width) {
+                action()
+            }
+        })
+    }
+
+    func discardAlert(_ presented: Binding<Bool>, discard: @escaping () -> Void) -> some View {
+        alert("Discard changes?", isPresented: presented) {
+            Button("Keep editing", role: .cancel) {}
+            Button("Discard", role: .destructive, action: discard)
+        }
+    }
+
+    @ViewBuilder func protectDraftSheet(_ dirty: Bool, discard: @escaping () -> Void) -> some View {
+        if #available(iOS 27, *) {
+            dismissalConfirmationDialog("Discard changes?", shouldPresent: dirty) {
+                Button("Discard", role: .destructive, action: discard)
+                Button("Keep editing", role: .cancel) {}
+            }
+        } else {
+            interactiveDismissDisabled(dirty)
+        }
+    }
+}
+
+struct SheetActionHeader<Leading: View, Trailing: View>: View {
+    let title: String
+    var titleID = "sheet-page-title"
+    @ViewBuilder let leading: Leading
+    @ViewBuilder let trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 8) {
+            actionSlot { leading }
+            Text(verbatim: title)
+                .font(.headline).multilineTextAlignment(.center)
+                .lineLimit(2).truncationMode(.tail)
+                .frame(maxWidth: .infinity)
+                .accessibilityAddTraits(.isHeader).accessibilityIdentifier(titleID)
+            actionSlot { trailing }
+        }.frame(minHeight: 44)
+    }
+
+    private func actionSlot<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        ZStack {
+            Color.clear.frame(width: 44, height: 44).accessibilityHidden(true).allowsHitTesting(false)
+            content()
+        }
+    }
+}
+
 struct HardwareButtonStyle: ButtonStyle {
     var p: InstrumentPalette
     var charcoal = false
@@ -79,15 +154,16 @@ struct HardwareButtonStyle: ButtonStyle {
     var shallow = false
     var capHeight: CGFloat? = nil
     var lift: CGFloat = 1
+    var faceColor: Color? = nil
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(green ? Color(hex: 0x243326) : charcoal ? Color(hex: 0xF5F0E2) : p.ink)
+            .foregroundStyle(green ? Color(hex: 0x243326) : (charcoal || faceColor != nil) ? Color(hex: 0xF5F0E2) : p.ink)
             // Press/release animates the hardware, not replacement text or symbols.
             // A glyph may still own its explicit animation (the transport contour).
             .transaction { $0.animation = nil }
             .background {
                 HardwareKeySurface(p: p, charcoal: charcoal, green: green, radius: radius,
-                                   pressed: configuration.isPressed, shallow: shallow, lift: lift)
+                                   pressed: configuration.isPressed, shallow: shallow, lift: lift, faceColor: faceColor)
                     .frame(height: capHeight)
                     .id("\(p.dark)-\(charcoal)-\(green)")
             }
@@ -106,6 +182,7 @@ struct HardwareKeySurface: View {
     var shallow = false
     var lift: CGFloat = 1
     var lightFaceColors: [Color]?
+    var faceColor: Color? = nil
     private var r: CGFloat { max(4, radius) }
     private var dark: Bool { !green && (charcoal || p.dark) }
     var body: some View {
@@ -113,7 +190,7 @@ struct HardwareKeySurface: View {
         if skin == .flat {
             let color = green ? Color(hex: 0xAFC7A1)
                 : charcoal ? Color(hex: 0x41423D) : p.top
-            outline.fill(color)
+            outline.fill(faceColor ?? color)
                 .overlay { outline.strokeBorder(p.edge.opacity(0.30), lineWidth: 0.8) }
                 .overlay { outline.fill(.black.opacity(pressed ? 0.08 : 0)) }
         } else if shallow {
@@ -125,31 +202,42 @@ struct HardwareKeySurface: View {
         }
     }
 
+    private var faceColors: [Color] {
+        if let faceColor { return [faceColor, faceColor] }
+        if green { return [Color(hex: 0xAFC7A1), Color(hex: 0x8DA97D)] }
+        if charcoal && p.dark { return [Color(hex: 0x252725), Color(hex: 0x181A18)] }
+        if dark { return [Color(hex: 0x3D3F3D), Color(hex: 0x303230)] }
+        return lightFaceColors ?? [Color(hex: 0xEAE6DD), Color(hex: 0xDDD9CE)]
+    }
+
     private func sculptedFace(_ outline: some InsettableShape) -> some View {
-        ZStack {
+        // A painted face catches one diffuse bevel highlight. Stacked white rims read as stripes on red.
+        let rimLight: Color = faceColor == nil ? .white : .clear
+        let bevelLight = faceColor == nil ? (dark ? 0.16 : 0.85) : 0.23
+        return ZStack {
             // A narrow contact seam, not a thick extruded shelf beneath the key.
             outline.fill(dark ? Color(hex: 0x0A0C0B) : Color(hex: 0x9A9587))
                 .offset(y: pressed ? 0 : 0.8 * lift)
                 .shadow(color: .black.opacity(dark ? 0.65 : 0.24 * lift), radius: pressed ? 0.6 : 2.1, x: 0.6, y: pressed ? 0.4 : 2.1)
                 .shadow(color: .black.opacity(dark ? 0.25 : 0.13), radius: pressed ? 1 : 5, x: 1.3, y: pressed ? 1 : 4)
             outline
-                .fill(LinearGradient(colors: green ? [Color(hex: 0xAFC7A1), Color(hex: 0x8DA97D)] : dark
-                    ? (charcoal && p.dark ? [Color(hex: 0x252725), Color(hex: 0x181A18)] : [Color(hex: 0x3D3F3D), Color(hex: 0x303230)])
-                    : (lightFaceColors ?? [Color(hex: 0xEAE6DD), Color(hex: 0xDDD9CE)]), startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .shadow(.inner(color: .white.opacity(dark ? 0.16 : 0.85), radius: 1.6, x: 1.4, y: 1.8))
+                .fill(LinearGradient(colors: faceColors, startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .shadow(.inner(color: .white.opacity(bevelLight), radius: 1.6, x: 1.4, y: 1.8))
                     .shadow(.inner(color: .black.opacity(dark ? 0.5 : 0.20), radius: 2.5, x: -1.7, y: -2.3)))
                 .overlay(MaterialGrain().opacity(dark ? 0.065 : 0.035).blendMode(.overlay).clipShape(outline))
                 .overlay {
                     outline.strokeBorder(LinearGradient(stops: [
-                        .init(color: .white.opacity(dark ? 0.21 : 0.9), location: 0),
-                        .init(color: .white.opacity(dark ? 0.08 : 0.35), location: 0.38),
+                        .init(color: rimLight.opacity(dark ? 0.21 : 0.9), location: 0),
+                        .init(color: rimLight.opacity(dark ? 0.08 : 0.35), location: 0.38),
                         .init(color: .black.opacity(dark ? 0.65 : 0.28 / lift), location: 1)
                     ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.8)
                 }
                 .overlay {
-                    outline.inset(by: 2.6)
-                        .stroke(LinearGradient(colors: [.white.opacity(dark ? 0.10 : 0.60), .white.opacity(0)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.2)
-                        .blur(radius: 0.4)
+                    if faceColor == nil {
+                        outline.inset(by: 2.6)
+                            .stroke(LinearGradient(colors: [.white.opacity(dark ? 0.10 : 0.60), .white.opacity(0)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.2)
+                            .blur(radius: 0.4)
+                    }
                 }
                 .padding(0.65)
         }
@@ -424,12 +512,14 @@ struct KeyboardGestures: UIViewRepresentable {
 struct InstrumentSelectionButtonStyle: ButtonStyle {
     let p: InstrumentPalette
     let selected: Bool
+    var capHeight: CGFloat? = nil
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(selected ? Color(hex: 0xF5F0E2) : p.ink)
             .background {
                 if selected || configuration.isPressed {
                     HardwareKeySurface(p: p, charcoal: selected, radius: 10, pressed: true)
+                        .frame(height: capHeight)
                 }
             }
             .contentShape(RoundedRectangle(cornerRadius: 10))
