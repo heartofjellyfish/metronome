@@ -198,6 +198,7 @@ struct SongChartSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .title2) private var chordSize: CGFloat = 31
     var display = ChartDisplayPreferences()
+    var inlineWidth: CGFloat? = nil
 
     private var estimatedHeight: CGFloat {
         135 + chart.sections.reduce(CGFloat(0)) { total, section in
@@ -206,6 +207,14 @@ struct SongChartSheet: View {
         }
     }
     var body: some View {
+        if let inlineWidth {
+            inlineSections(width: inlineWidth)
+        } else {
+            fullSheet
+        }
+    }
+
+    private var fullSheet: some View {
         GeometryReader { geometry in
             let keys = chart.keyMap
             let repeats = chart.repeatedSections(beats: beats, keys: keys)
@@ -308,7 +317,7 @@ struct SongChartSheet: View {
         .accessibilityIdentifier(shapes ? "chart-capo-shapes" : "chart-capo-concert")
     }
 
-    func inlineSections(width: CGFloat) -> some View {
+    private func inlineSections(width: CGFloat) -> some View {
         let keys = chart.keyMap
         let repeats = chart.repeatedSections(beats: beats, keys: keys)
         return VStack(alignment: .leading, spacing: 10) {

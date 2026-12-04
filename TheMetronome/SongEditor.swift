@@ -328,8 +328,8 @@ struct SongEditor: View {
                                                chart: chart, letters: usesNames, showsShapes: chart.prefersCapoShapes != false,
                                                editing: false, sectionID: nil, selectedChord: nil, selectSection: { _ in },
                                                selectChord: { _, _ in }, setKey: {}, setLocalKey: { _ in }, setShapes: { _ in },
-                                               addSection: {}, repeatRow: { _, _ in }, dark: p.dark, display: chartDisplay)
-                                    .inlineSections(width: chartWidth)
+                                               addSection: {}, repeatRow: { _, _ in }, dark: p.dark, display: chartDisplay,
+                                               inlineWidth: chartWidth)
                                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chartWidth = max(1, $0) }
                                     .padding(.horizontal, 12)
                                     .contentShape(Rectangle())
