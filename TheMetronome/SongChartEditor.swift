@@ -1053,7 +1053,6 @@ struct SongChartEditor: View {
     }
 
     private func updateComposer() {
-        textFocused = false
         let symbol = chordAccidental + chordRoot + chordQuality + (chordBass.isEmpty ? "" : "/" + chordBass)
         entry = composerLabel(symbol); invalidChord = false
     }
@@ -1226,23 +1225,9 @@ struct SongChartEditor: View {
                 .submitLabel(.done).onSubmit { finishName(selectedPane) }.accessibilityIdentifier("chart-section-name")
         case .chord:
             VStack(alignment: .leading, spacing: 12) {
-                TextField(letters ? "C/E, Am7" : "1/3, 6m7", text: typedChord)
-                    .font(SongPaper.font(35)).textInputAutocapitalization(.never)
-                    .autocorrectionDisabled().focused($textFocused)
-                    .onChange(of: textFocused) { _, focused in
-                        // Keep the builder controls in place when the keyboard changes layout or hides.
-                        if focused { chordDetent = .large }
-                    }
-                    .submitLabel(.done).onSubmit(applyChord)
-                    .frame(minHeight: 48)
-                    .overlay(alignment: .trailing) {
-                        if !textFocused {
-                            Image(systemName: "keyboard").foregroundStyle(.secondary)
-                                .allowsHitTesting(false).accessibilityHidden(true)
-                        }
-                    }
-                    .padding(.horizontal, 12).insetPanel(p, radius: 8)
-                    .accessibilityLabel("Type a chord").accessibilityIdentifier("chart-chord-entry")
+                ChartChordInput(text: typedChord, showsNames: letters, palette: p, submit: applyChord) {
+                    chordDetent = .large
+                }
                 if invalidChord {
                     let needsKey = activeChart.tonic == nil && entry.trimmingCharacters(in: .whitespaces).first?.isLetter == true
                     Text(L10n.text(needsKey ? "Set a key to enter chord names." : "Check the chord symbol."))
@@ -1256,7 +1241,6 @@ struct SongChartEditor: View {
                     chordQuality = $0; updateComposer()
                 }
                 Button {
-                    textFocused = false
                     expandedChordOptions.toggle()
                 } label: {
                     HStack {
@@ -1439,7 +1423,6 @@ struct SongChartEditor: View {
             invalidChord = true
             return
         }
-        textFocused = false
         insert(parsed)
         pane = nil
     }
@@ -1465,6 +1448,40 @@ struct SongChartEditor: View {
                     .accessibilityIdentifier("chart-builder-\(id)-\(value)")
             }
         }
+    }
+}
+
+private struct ChartChordInput: View {
+    @Binding var text: String
+    let showsNames: Bool
+    let palette: InstrumentPalette
+    let submit: () -> Void
+    let beginTyping: () -> Void
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextField(showsNames ? "C/E, Am7" : "1/3, 6m7", text: $text)
+            .font(SongPaper.font(35))
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .focused($focused)
+            .onChange(of: focused) { _, focused in
+                // Keep the controls in place when the keyboard changes layout or hides.
+                if focused { beginTyping() }
+            }
+            .submitLabel(.done)
+            .onSubmit(submit)
+            .frame(minHeight: 48)
+            .overlay(alignment: .trailing) {
+                if !focused {
+                    Image(systemName: "keyboard").foregroundStyle(.secondary)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, 12)
+            .insetPanel(palette, radius: 8)
+            .accessibilityLabel("Type a chord")
+            .accessibilityIdentifier("chart-chord-entry")
     }
 }
 
