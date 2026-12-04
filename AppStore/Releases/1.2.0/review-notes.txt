@@ -1,0 +1,8 @@
+MusicThings 1.2.0 (393) adds chord charts to Live mode. The app works without an account. The chart editor and playback modes are available without a purchase.
+
+1. Open the mode menu at the top left and choose Live. Open Songs, create a song with New song, and save it.
+2. Open the song in Live mode. Open the tools at the top of the display, then tap Add chart. Add a section and tap the chord keys to enter chords. The Chord control opens a builder that also accepts typed chord symbols. Save the chart.
+3. Start the metronome, then switch between Follow and Chart in the tools. The click continues across the switch. The Edit chart entry opens the same chart for editing.
+4. In Song Library, swipe a song row to find Share. Share or save its song file using the standard iOS share sheet. Opening a MusicThings song file shows a preview and asks for confirmation before importing it.
+
+Tuner remains available from the mode menu. Microphone access is used for pitch detection in Tuner. Pitch is processed on the device.
