@@ -712,6 +712,7 @@ final class MetronomeModel: ObservableObject {
     private var previewTimer: Timer?
     private let feedback = UISelectionFeedbackGenerator()
     private let tempoDetent = UIImpactFeedbackGenerator(style: .light)
+    private let tempoMajorDetent = UIImpactFeedbackGenerator(style: .rigid)
 
     init() {
         let defaults = UserDefaults.standard
@@ -958,17 +959,26 @@ final class MetronomeModel: ObservableObject {
         guard value != rhythm.bpm else { return }
         let previous = rhythm.bpm
         rhythm.bpm = value
-        // Mark a ten-BPM boundary once, including one crossed between drag events.
-        // Leaving a marked value must not immediately create a second detent.
-        let crossedTen = value > previous ? value / 10 > previous / 10 : (value + 9) / 10 < (previous + 9) / 10
-        if rotary && haptics && crossedTen {
+        guard haptics else { return }
+        guard rotary else { tickFeedback(); return }
+        // A fast drag can skip values. Emit only the strongest feedback for that sample.
+        switch TempoScale.rotaryFeedback(from: previous, to: value,
+                                        progressive: DialInteraction.Tracking.appDefault == .progressive) {
+        case .majorDetent:
+            tempoMajorDetent.impactOccurred(intensity: 0.85)
+            tempoMajorDetent.prepare()
+        case .minorDetent:
             tempoDetent.impactOccurred(intensity: 0.55)
             tempoDetent.prepare()
-        } else { tickFeedback() }
+        case .selection:
+            tickFeedback()
+        }
     }
     func prepareTempoFeedback() {
         guard haptics else { return }
-        feedback.prepare(); tempoDetent.prepare()
+        feedback.prepare()
+        tempoDetent.prepare()
+        tempoMajorDetent.prepare()
     }
     func tickFeedback() { if haptics { feedback.selectionChanged() } }
     var transportActive: Bool { playing || resumeAfterInterruption }

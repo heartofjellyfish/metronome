@@ -47,24 +47,105 @@ print("PASS: live ramp disable restores manual tempo.")
 check(TempoScale.angle(for: 20) == -135, "Minimum must point to the lower-left stop")
 check(TempoScale.angle(for: 300) == 135, "Maximum must point to the lower-right stop")
 for bpm in 21...300 { check(TempoScale.angle(for: bpm) > TempoScale.angle(for: bpm - 1), "Dial must be monotonic") }
+func dialOffset(_ degrees: Double, radius: Double) -> CGPoint {
+    let radians = degrees * .pi / 180
+    return CGPoint(x: radius * sin(radians), y: -radius * cos(radians))
+}
+
 var dial = DialInteraction()
-dial.begin(at: 120, bpm: 96)
-check(dial.move(to: 120) == 96, "Grabbing must not jump to finger location")
-check(dial.move(to: 120 + TempoScale.degreesPerBPM * 10) == 106, "Finger and pointer must use the same scale")
-dial.end(); dial.begin(at: 179, bpm: 100)
-check(dial.move(to: -179) == 102, "Crossing angular seam must not jump")
-dial.end(); dial.begin(at: 0, bpm: 20)
-check(dial.move(to: -100) == 20, "Lower clamp missing")
-check(dial.move(to: -99) == 21, "Reversing at lower stop must react immediately")
-dial.end(); dial.begin(at: 0, bpm: 300)
-check(dial.move(to: 100) == 300, "Upper clamp missing")
-check(dial.move(to: 99) == 299, "Reversing at upper stop must react immediately")
-dial.end(); dial.begin(at: -135, bpm: 20)
-_ = dial.move(to: 0)
-check(dial.move(to: 135) == 300, "Full arc must reach maximum")
-_ = dial.move(to: 0)
-check(dial.move(to: -135) == 20, "Full arc must reach minimum")
-print("PASS: rotary endpoints, full sweep, relative grab, monotonic mapping, seam continuity, immediate reversal.")
+let upper = CGPoint(x: 0, y: -50)
+dial.begin(at: upper, bpm: 96)
+check(dial.move(to: upper, tracking: .distance) == 96, "Grabbing must not jump")
+check(dial.move(to: CGPoint(x: 0, y: -90), tracking: .distance) == 96, "Radial motion must not change tempo")
+
+for radius in [28.0, 85.0] {
+    let start = dialOffset(0, radius: radius)
+    let end = dialOffset(25 / radius * 180 / .pi, radius: radius)
+    dial.begin(at: start, bpm: 96)
+    check(dial.move(to: end, tracking: .distance) == 106, "25 points of arc must give 10 BPM at either radius")
+    check(dial.move(to: start, tracking: .distance) == 96, "Returning along the arc must restore the starting tempo")
+    dial.begin(at: start, bpm: 96)
+    check(dial.move(to: dialOffset(20, radius: radius), tracking: .angle) == 106, "Angle preview must reproduce the previous dial")
+}
+
+dial.begin(at: dialOffset(179, radius: 75), bpm: 100)
+check(dial.move(to: dialOffset(-179, radius: 75), tracking: .distance) == 101, "Crossing the seam must take the short arc")
+dial.end()
+check(dial.move(to: upper, tracking: .distance) == nil, "Ending a drag must clear its position")
+
+dial.begin(at: upper, bpm: 20)
+check(dial.move(to: dialOffset(-100, radius: 50), tracking: .distance) == 20, "Lower clamp missing")
+check(dial.move(to: dialOffset(-97, radius: 50), tracking: .distance) == 21, "Reversing at lower stop must respond immediately")
+dial.begin(at: upper, bpm: 300)
+check(dial.move(to: dialOffset(100, radius: 50), tracking: .distance) == 300, "Upper clamp missing")
+check(dial.move(to: dialOffset(97, radius: 50), tracking: .distance) == 299, "Reversing at upper stop must respond immediately")
+
+dial.begin(at: CGPoint(x: 0, y: 0), bpm: 96)
+check(dial.move(to: CGPoint(x: 30, y: 0), tracking: .vertical) == 96, "Horizontal motion must not change tempo in vertical mode")
+check(dial.move(to: CGPoint(x: 30, y: -25), tracking: .vertical) == 106, "Dragging up must raise tempo")
+check(dial.move(to: CGPoint(x: 0, y: 0), tracking: .vertical) == 96, "Dragging down must lower tempo")
+print("PASS: equal arc lengths, angle and vertical previews, seam continuity, clamping and immediate reversal.")
+
+func curveAngle(_ bpm: Int) -> Double { TempoScale.angle(for: bpm, progressive: true) }
+check(curveAngle(20) == -135 && curveAngle(300) == 135, "The progressive scale must preserve both endpoints")
+check(curveAngle(60) == -104 && curveAngle(120) == 0 && curveAngle(180) == 104,
+      "60 and 180 must mirror at the old outer marks, with 120 at twelve o’clock")
+for mark in TempoScale.labelTempos(progressive: true) {
+    check(TempoScale.rotaryFeedback(from: mark - 1, to: mark, progressive: true) == .majorDetent, "A marked tempo clicks on upward arrival")
+    check(TempoScale.rotaryFeedback(from: mark + 1, to: mark, progressive: true) == .majorDetent, "A marked tempo clicks on downward arrival")
+    for departure in [mark - 1, mark + 1] {
+        check(TempoScale.rotaryFeedback(from: mark, to: departure, progressive: true) == .selection, "Leaving a marked tempo must not click twice")
+    }
+}
+check(TempoScale.rotaryFeedback(from: 79, to: 154, progressive: true) == .majorDetent, "A fast sweep emits one strong click")
+check(TempoScale.rotaryFeedback(from: 154, to: 79, progressive: true) == .majorDetent, "A fast return emits one strong click")
+check(TempoScale.rotaryFeedback(from: 79, to: 81, progressive: true) == .minorDetent, "Unnumbered ten-BPM marks keep their lighter feedback")
+check(TempoScale.rotaryFeedback(from: 81, to: 79, progressive: true) == .minorDetent, "The lighter click works in reverse")
+check(TempoScale.rotaryFeedback(from: 81, to: 82, progressive: true) == .selection, "Ordinary BPM steps keep their selection feedback")
+let dialTicks = TempoScale.progressiveTickTempos
+for (left, right) in zip(dialTicks, dialTicks.reversed()) {
+    check(abs(curveAngle(left) + curveAngle(right)) < 0.0001, "The full printed scale must mirror across noon")
+}
+for bpm in 20...300 {
+    check(TempoScale.bpm(atProgressiveAngle: curveAngle(bpm)) == bpm, "Each tick must resolve back to its BPM")
+    if bpm > 20 { check(curveAngle(bpm) > curveAngle(bpm - 1), "The progressive scale must be monotonic") }
+}
+for boundary in [50, 60, 120, 180, 190, 215, 250] {
+    let left = curveAngle(boundary) - curveAngle(boundary - 1)
+    let right = curveAngle(boundary + 1) - curveAngle(boundary)
+    check(abs(left - right) < 0.10, "The scale must pass through either boundary without a sensitivity jump")
+}
+check(curveAngle(120) - curveAngle(100) > TempoScale.degreesPerBPM * 20, "Common tempos need more room than before")
+check(curveAngle(50) - curveAngle(20) < TempoScale.degreesPerBPM * 30, "Very slow tempos use less of the dial")
+for bpm in 181..<300 {
+    let previousStep = curveAngle(bpm) - curveAngle(bpm - 1)
+    let nextStep = curveAngle(bpm + 1) - curveAngle(bpm)
+    check(nextStep <= previousStep + 1e-10, "Sensitivity must keep increasing above 180")
+}
+
+let turnEnd = dialOffset(20, radius: 75)
+for bpm in [40, 100, 175, 220, 250] {
+    let startAngle = curveAngle(bpm)
+    let turn = min(20, (TempoScale.endAngle - startAngle) / 2)
+    dial.begin(at: upper, bpm: bpm)
+    let newBPM = dial.move(to: dialOffset(turn, radius: 75), tracking: .progressive)
+    check(newBPM == TempoScale.bpm(atProgressiveAngle: startAngle + turn),
+          "Tempo must be derived from the pointer angle")
+    check(abs((dial.pointerAngle ?? 0) - (startAngle + turn)) < 0.0001, "The pointer must match the turn")
+    check(dial.move(to: upper, tracking: .progressive) == bpm, "A reverse turn must retrace the same scale")
+}
+dial.begin(at: dialOffset(179, radius: 75), bpm: 100)
+_ = dial.move(to: dialOffset(-179, radius: 75), tracking: .progressive)
+check(abs((dial.pointerAngle ?? 0) - (curveAngle(100) + 2)) < 0.0001, "Crossing the seam must move the pointer by only two degrees")
+dial.begin(at: upper, bpm: 295)
+check(dial.move(to: turnEnd, tracking: .progressive) == 300 && dial.pointerAngle == 135, "The pointer must stop at 300")
+check((dial.move(to: dialOffset(19, radius: 75), tracking: .progressive) ?? 300) < 300, "The upper stop must release on reversal")
+dial.begin(at: upper, bpm: 25)
+check(dial.move(to: dialOffset(-20, radius: 75), tracking: .progressive) == 20 && dial.pointerAngle == -135, "The pointer must stop at 20")
+check((dial.move(to: dialOffset(-19, radius: 75), tracking: .progressive) ?? 20) > 20, "The lower stop must release on reversal")
+dial.end()
+check(dial.pointerAngle == nil, "Ending a drag gives control of the pointer back to the displayed BPM")
+print("PASS: progressive dial range, smooth transitions, pointer tracking, reversals and end stops.")
 
 for sampleRate in [44100.0, 48000.0, 96000.0] {
     for sound in 3...5 {

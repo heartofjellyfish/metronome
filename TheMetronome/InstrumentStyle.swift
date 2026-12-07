@@ -279,20 +279,29 @@ struct SectionLabel: View {
 struct TempoDial: View {
     @ObservedObject var model: MetronomeModel
     let p: InstrumentPalette
+    private let tracking = DialInteraction.Tracking.appDefault
     @State private var interaction = DialInteraction()
-    @GestureState private var rotating = false
-    var angle: Double { TempoScale.angle(for: model.bpm) }
+    @State private var touching = false
+    @GestureState private var dragging = false
+    private var pressed: Bool { touching || dragging }
+    private var angle: Double {
+        if dragging, let pointerAngle = interaction.pointerAngle { return pointerAngle }
+        return TempoScale.angle(for: model.bpm, progressive: tracking == .progressive)
+    }
     var body: some View {
         GeometryReader { geometry in
             let side = min(geometry.size.width, geometry.size.height)
-            let centerDeadZone = side * 0.04
+            let centerDeadZone = side * 0.10
             ZStack {
-                DialTicks(p: p, knurl: false)
+                DialTicks(p: p, knurl: false, progressive: tracking == .progressive, emphasizeStops: pressed)
+                    .accessibilityHidden(true)
                 VStack {
                     Spacer()
                     HStack {
-                        Text("20"); Spacer(); Text("300")
-                    }.font(InstrumentType.value(10)).foregroundStyle(p.muted).padding(.horizontal, 28)
+                        Text("20").frame(width: 32)
+                        Spacer()
+                        Text("300").frame(width: 32)
+                    }.font(InstrumentType.value(10)).foregroundStyle(p.muted).padding(.horizontal, 20)
                 }.padding(.bottom, 3)
 
                 Circle().fill(p.edge).padding(9).offset(y: 4)
@@ -307,35 +316,48 @@ struct TempoDial: View {
                     Spacer()
                 }.padding(.top, 17).padding(.bottom, 17).rotationEffect(.degrees(angle))
 
-                // The exposed scale carries the same position as the pointer, even when
-                // the hand covers the knob face. Keep it outside the printed ticks.
-                DialPosition(angle: angle)
-                    .frame(width: side + 16, height: side + 16)
-                    .opacity(rotating ? 1 : 0)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-
             }.frame(width: side, height: side)
-                .contentShape(Circle())
-                .gesture(DragGesture(minimumDistance: 2).updating($rotating) { value, active, _ in
-                    active = hypot(value.location.x - side / 2, value.location.y - side / 2) > centerDeadZone
-                }.onChanged { value in
-                    let dx = value.location.x - side / 2
-                    let dy = value.location.y - side / 2
-                    guard hypot(dx, dy) > centerDeadZone else { interaction.end(); return }
-                    let current = Double(atan2(dx, -dy)) * 180 / .pi
-                    if !interaction.isTracking {
-                        interaction.begin(at: current, bpm: model.bpm)
-                        model.prepareTempoFeedback()
+                .overlay {
+                    if pressed {
+                        DialScaleLabels(p: p, progressive: tracking == .progressive, radius: Double(side) / 2 + 8)
+                            .frame(width: side + 56, height: side + 56)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                        // The outer marker stays visible when a hand covers the dial.
+                        DialPosition(angle: angle)
+                            .frame(width: side, height: side)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
                     }
-                    else if let bpm = interaction.move(to: current), bpm != model.bpm { model.setBPM(bpm, rotary: true) }
-                }.onEnded { _ in interaction.end() })
+                }
+                .contentShape(Circle())
+                .simultaneousGesture(DragGesture(minimumDistance: 0).updating($dragging) { _, active, _ in
+                    active = true
+                }.onChanged { value in
+                    let offset = dialOffset(value.location, side: side)
+                    guard tracking.accepts(offset, outside: centerDeadZone) else { interaction.end(); return }
+                    if !interaction.isTracking {
+                        guard hypot(value.translation.width, value.translation.height) >= 2 else { return }
+                        interaction.begin(at: offset, bpm: model.bpm)
+                        model.prepareTempoFeedback()
+                    } else if let bpm = interaction.move(to: offset, tracking: tracking), bpm != model.bpm {
+                        model.setBPM(bpm, rotary: true)
+                    }
+                })
+                .onLongPressGesture(minimumDuration: 60, pressing: { touching = $0 }, perform: {})
+                .onChange(of: dragging) { _, active in
+                    if !active { interaction.end() }
+                }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Tempo")
                 .accessibilityIdentifier("tempoDial")
                 .accessibilityValue(L10n.format("%d beats per minute", model.bpm))
                 .accessibilityAdjustableAction { direction in model.setBPM(model.bpm + (direction == .increment ? 1 : -1)) }
         }.aspectRatio(1, contentMode: .fit)
+    }
+
+    private func dialOffset(_ location: CGPoint, side: CGFloat) -> CGPoint {
+        CGPoint(x: location.x - side / 2, y: location.y - side / 2)
     }
 }
 
@@ -344,7 +366,8 @@ struct DialPosition: View {
     var body: some View {
         Canvas { context, size in
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
-            let radius = min(size.width, size.height) / 2 - 5
+            // Place the marker on the tick track, clear of the exterior numerals.
+            let radius = min(size.width, size.height) / 2 - 6
             let theta = (angle - 90) * .pi / 180
             var marker = Path()
             marker.move(to: CGPoint(x: center.x + cos(theta) * (radius - 2),
@@ -357,19 +380,43 @@ struct DialPosition: View {
     }
 }
 
+private struct DialScaleLabels: View {
+    let p: InstrumentPalette
+    let progressive: Bool
+    let radius: Double
+
+    var body: some View {
+        Canvas { context, size in
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            for bpm in TempoScale.labelTempos(progressive: progressive) {
+                let theta = (TempoScale.angle(for: bpm, progressive: progressive) - 90) * .pi / 180
+                let point = CGPoint(x: Double(center.x) + cos(theta) * radius, y: Double(center.y) + sin(theta) * radius)
+                context.draw(Text(bpm.formatted(.number.grouping(.never)))
+                    .font(InstrumentType.value(11).weight(.semibold))
+                    .foregroundStyle(p.ink), at: point)
+            }
+        }
+    }
+}
+
 struct DialTicks: View {
     let p: InstrumentPalette
     let knurl: Bool
+    var progressive = false
+    var emphasizeStops = false
+
     var body: some View {
         Canvas { context, size in
-            let count = knurl ? 150 : 57
+            let tempos = progressive ? TempoScale.progressiveTickTempos : Array(stride(from: 20, through: 300, by: 5))
+            let markedTempos = emphasizeStops ? TempoScale.labelTempos(progressive: progressive) : []
+            let count = knurl ? 150 : tempos.count
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
             let radius: Double = Double(min(size.width, size.height)) / 2 - (knurl ? 11 : 2)
             for n in 0..<count {
-                let degrees: Double = knurl ? Double(n) / 150 * 360 : TempoScale.startAngle + Double(n) / 56 * 270 - 90
-                let theta: Double = degrees * Double.pi / 180
-                let major = !knurl && n % 6 == 0
-                let length: Double = knurl ? 4 : major ? 5 : 3
+                let degrees = knurl ? Double(n) / 150 * 360 : TempoScale.angle(for: tempos[n], progressive: progressive) - 90
+                let theta = degrees * .pi / 180
+                let major = !knurl && markedTempos.contains(tempos[n])
+                let length: Double = knurl ? 4 : major ? 6 : 3
                 let start = CGPoint(x: Double(center.x) + cos(theta) * (radius - length), y: Double(center.y) + sin(theta) * (radius - length))
                 let end = CGPoint(x: Double(center.x) + cos(theta) * radius, y: Double(center.y) + sin(theta) * radius)
                 var path = Path(); path.move(to: start); path.addLine(to: end)

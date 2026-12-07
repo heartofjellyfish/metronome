@@ -245,6 +245,93 @@ final class InstrumentUITests: XCTestCase {
         openTempo(); proof("Graphite keypad"); button("Close set tempo").tap()
         button("transport").tap(); proof("Graphite main")
     }
+    func testSmallTempoDialTurnsWhileStoppedAndPlaying() throws {
+        app.terminate()
+        app.launchArguments.append("--distance-tempo-ui-test")
+        app.launch()
+        let dial = app.otherElements["tempoDial"]
+        XCTAssertTrue(dial.waitForExistence(timeout: 5))
+        let innerStart = dial.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.30))
+        let innerEnd = dial.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.30))
+        let outerStart = dial.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.12))
+        let outerEnd = dial.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.12))
+        func dialBPM() throws -> Int {
+            let value = try XCTUnwrap(dial.value as? String)
+            return try XCTUnwrap(value.split(separator: " ").first.flatMap { Int($0) })
+        }
+
+        let initial = try dialBPM()
+        innerStart.press(forDuration: 0.1, thenDragTo: innerEnd)
+        let afterInner = try dialBPM()
+        let innerChange = afterInner - initial
+        XCTAssertTrue((4...12).contains(innerChange))
+        proof("Tempo after inner turn")
+
+        button("transport").tap()
+        outerEnd.press(forDuration: 0.1, thenDragTo: outerStart)
+        let reversed = try dialBPM()
+        let outerChange = afterInner - reversed
+        XCTAssertTrue((4...12).contains(outerChange))
+        XCTAssertLessThanOrEqual(abs(innerChange - outerChange), 2, "Equal-length turns should feel the same at either radius")
+        outerStart.press(forDuration: 0.1, thenDragTo: outerEnd)
+        XCTAssertTrue((4...12).contains(try dialBPM() - reversed))
+        XCTAssertEqual(button("transport").label, "Stop metronome")
+        proof("Tempo after repeated live turns")
+        button("transport").tap()
+    }
+
+    func testDialLabelsNearTempoButtonsKeepBothControlsUsable() {
+        let dial = app.otherElements["tempoDial"]
+        XCTAssertTrue(dial.waitForExistence(timeout: 5))
+        let center = dial.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+
+        for bpm in [60, 90, 120, 150, 180] {
+            openTempo()
+            type(String(bpm))
+            button("panelApply").tap()
+            center.press(forDuration: 1.5)
+            assertTempo(bpm)
+            button("increase").tap()
+            assertTempo(bpm + 1)
+            button("decrease").tap()
+            assertTempo(bpm)
+        }
+    }
+
+    func testProgressiveTempoDialAcrossPracticeAndFastTempos() throws {
+        let dial = app.otherElements["tempoDial"]
+        XCTAssertTrue(dial.waitForExistence(timeout: 5))
+        let start = dial.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.18))
+        let end = dial.coordinate(withNormalizedOffset: CGVector(dx: 0.552, dy: 0.184))
+        func rotate(from start: XCUICoordinate, to end: XCUICoordinate, hold: TimeInterval = 0) throws -> Int {
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: hold)
+            let value = try XCTUnwrap(dial.value as? String)
+            return try XCTUnwrap(value.split(separator: " ").first.flatMap { Int($0) })
+        }
+
+        openTempo()
+        type("100")
+        button("panelApply").tap()
+        dial.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.5)
+        assertTempo(100)
+        let fine = try rotate(from: start, to: end, hold: 4) - 100
+        XCTAssertTrue((3...7).contains(fine))
+        proof("Progressive dial in practice range")
+
+        openTempo()
+        type("210")
+        button("panelApply").tap()
+        button("transport").tap()
+        let faster = try rotate(from: start, to: end)
+        XCTAssertGreaterThan(faster - 210, fine + 4)
+        XCTAssertLessThan(faster, 300)
+        let reversed = try rotate(from: end, to: start)
+        XCTAssertLessThanOrEqual(abs(reversed - 210), 10)
+        XCTAssertEqual(button("transport").label, "Stop metronome")
+        proof("Progressive dial in fast range while playing")
+        button("transport").tap()
+    }
+
     func testRotaryGestureAndPresetPanel() {
         XCTAssertTrue(button("tempoDisplay").waitForExistence(timeout: 3))
         proof("Ivory dial position at 96")
